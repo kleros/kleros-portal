@@ -1,0 +1,155 @@
+import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
+
+import { useAtlasProvider } from "@kleros/kleros-app";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Kind, parse, type OperationDefinitionNode } from "graphql";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { SCOPES } from "@/features/api-keys/scopes";
+
+import { testAtlas } from "@/test/atlas";
+import { ADDRESS, SESSION_NOW, storeSession } from "@/test/jwt";
+import { renderWithQuery } from "@/test/render";
+
+import ApiKeysPage from "../page";
+
+vi.mock("wagmi", () => ({ useAccount: () => ({ address: ADDRESS }) }));
+vi.mock("@kleros/kleros-app", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kleros/kleros-app")>()),
+  useAtlasProvider: vi.fn(),
+}));
+
+// The shape Atlas's createApiKey returns (CreateApiKeyResult, d7cbe633): sk_kleros_ plus 43 base62 characters.
+const SECRET = `sk_kleros_${"Q7v".repeat(14)}x`;
+const CONSOLE_METHODS = ["log", "info", "warn", "error", "debug", "trace", "table", "dir", "dirxml", "group"] as const;
+
+const router = {
+  back: vi.fn(),
+  forward: vi.fn(),
+  refresh: vi.fn(),
+  push: vi.fn(),
+  replace: vi.fn(),
+  prefetch: vi.fn(),
+} satisfies AppRouterInstance;
+
+/** Answers Atlas's GraphQL by root field, whatever the document is called, holding created keys in memory. */
+function serveAtlas() {
+  const keys: Record<string, unknown>[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>(async (_input, init) => {
+      const body = JSON.parse(String(init?.body));
+      const operation = parse(body.query).definitions.find(
+        (definition): definition is OperationDefinitionNode => definition.kind === Kind.OPERATION_DEFINITION,
+      );
+      const root = operation?.selectionSet.selections[0];
+      const field = root?.kind === Kind.FIELD ? root.name.value : undefined;
+      if (field === "apiKeys") return Response.json({ data: { apiKeys: keys } });
+      if (field === "user")
+        return Response.json({
+          data: {
+            user: {
+              address: ADDRESS,
+              email: "builder@example.com",
+              isEmailVerified: true,
+              emailUpdateableAt: null,
+              lastEmailUpdatedAt: null,
+              roles: [],
+              notificationSubscriptions: [],
+            },
+          },
+        });
+      if (field === "createApiKey") {
+        const input = (body.variables?.input ?? body.variables ?? {}) as { name?: string; scopes?: string[] };
+        const row = {
+          id: keys.length + 1,
+          keyPrefix: SECRET.slice(0, 16),
+          name: input.name ?? "",
+          scopes: input.scopes ?? [],
+          createdAt: SESSION_NOW.toISOString(),
+        };
+        keys.push(row);
+        return Response.json({ data: { createApiKey: { ...row, apiKey: SECRET } } });
+      }
+      return Response.json({ errors: [{ message: `test stub: no answer for ${field}` }] });
+    }),
+  );
+}
+
+/** Everything the page has on screen, including form field values, which `textContent` leaves out. */
+const screenText = () =>
+  `${document.body.textContent} ${[
+    ...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea"),
+  ]
+    .map((field) => field.value)
+    .join(" ")}`;
+
+/** A console argument as text, through objects, errors and cycles. */
+function asText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value instanceof Error) return `${value.message} ${value.stack ?? ""} ${asText(value.cause)}`;
+  const seen = new WeakSet<object>();
+  try {
+    return (
+      JSON.stringify(value, (_key, entry: unknown) => {
+        if (typeof entry === "object" && entry !== null) {
+          if (seen.has(entry)) return undefined;
+          seen.add(entry);
+        }
+        return entry;
+      }) ?? String(value)
+    );
+  } catch {
+    return String(value);
+  }
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(SESSION_NOW);
+  sessionStorage.clear();
+  localStorage.clear();
+  await storeSession();
+  vi.mocked(useAtlasProvider).mockReturnValue({
+    ...testAtlas(),
+    userExists: true,
+    user: { email: "builder@example.com", isEmailVerified: true, emailUpdateableAt: null },
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+  localStorage.clear();
+});
+
+it("T3/A6: passes the secret to no console method while creating a key and closing its dialog", async () => {
+  serveAtlas();
+  const consoleCalls = CONSOLE_METHODS.map((method) => vi.spyOn(console, method).mockImplementation(() => {}));
+  const user = userEvent.setup();
+  const scope = SCOPES.find((entry) => entry.selfGrantable)!;
+  renderWithQuery(
+    <AppRouterContext.Provider value={router}>
+      <ApiKeysPage />
+    </AppRouterContext.Provider>,
+  );
+
+  if (!screen.queryByLabelText(/name/i)) {
+    await user.click((await screen.findAllByRole("button", { name: /create|new/i }))[0]!);
+  }
+  await user.type(await screen.findByLabelText(/name/i), "Deploy key");
+  await user.click(screen.getAllByLabelText(new RegExp(scope.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))[0]!);
+  await user.click(screen.getAllByRole("button", { name: /create/i }).at(-1)!);
+  await waitFor(() => expect(screenText()).toContain(SECRET));
+  await user.click(screen.getByRole("button", { name: /close|done|saved|copied|got it|continue/i }));
+  await waitFor(() => expect(screenText()).not.toContain(SECRET));
+
+  const leaks = consoleCalls.flatMap((spy, index) =>
+    spy.mock.calls
+      .filter((args) => args.some((arg) => asText(arg).includes(SECRET)))
+      .map(() => `console.${CONSOLE_METHODS[index]}`),
+  );
+  expect(leaks).toEqual([]);
+});
