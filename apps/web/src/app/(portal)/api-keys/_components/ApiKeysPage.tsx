@@ -43,7 +43,7 @@ function ApiKeys() {
 
 export default function ApiKeysPage() {
   return (
-    <SignInGate>
+    <SignInGate title="Your Kleros API keys">
       <ApiKeys />
     </SignInGate>
   );
