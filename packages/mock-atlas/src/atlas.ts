@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Hex } from "viem";
 import { generateSiweNonce } from "viem/siwe";
 
+import { createApiKey, listApiKeys, revokeApiKey } from "./apiKeys";
 import { authenticate, login } from "./auth";
 import { isValidEmail } from "./email";
 import {
@@ -175,6 +176,12 @@ const resolve = async (store: Store, field: Field, prepared: ReturnType<typeof p
       }
       return true;
     }
+    case "apiKeys":
+      return projectFields(listApiKeys(store, address!), field.fields);
+    case "createApiKey":
+      return projectFields(createApiKey(store, address!, args.input), field.fields);
+    case "revokeApiKey":
+      return revokeApiKey(store, address!, args.id);
     default:
       throw new GraphqlError(`mock-atlas: unhandled field ${field.name}`);
   }
