@@ -7,6 +7,7 @@ import { expect, test } from "../fixtures/test";
 import {
   closeSecretDialog,
   createButton,
+  createOpener,
   createKey,
   DATE_SHOWN,
   escapeRegExp,
@@ -15,15 +16,19 @@ import {
   nameField,
   openCreateForm,
   pageText,
+  pickScope,
   register,
+  registerStep,
   rowWith,
   SECRET_PATTERN,
   SECRET_SLICE,
   secretIn,
+  settle,
   SHOWN_ONCE,
   signIn,
   submitKey,
   verifiedUser,
+  verifyStep,
 } from "../utils/api-keys";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -33,35 +38,60 @@ test.beforeEach(async () => {
 });
 
 const grantable = SCOPES.filter((scope) => scope.selfGrantable);
+
+// What each refusal's message is about, loosely; each test also checks the others' are absent.
+const SCOPE_TOPIC = /scope|permission/i;
+const REFUSAL = /not (be )?(allowed|permitted|granted)|cannot|can.?t|isn.?t|aren.?t|refus|denied|only/i;
+const NAME_TOPIC = /\bname\b/i;
+const NAME_RULE = /letter|character|digit|symbol|allowed|invalid|only/i;
+const UNSUPPORTED =
+  /not (yet )?(available|supported|ready|enabled)|coming soon|unavailable|isn.?t (available|ready)|not .*yet/i;
 const scopeShown = (scope: (typeof SCOPES)[number]) =>
   new RegExp(`${escapeRegExp(scope.label)}|${escapeRegExp(scope.id)}`);
 
-/** The TanStack Query cache of the running page, as JSON, reached through React's fiber tree; null when not found. */
-function queryCacheJson(page: Page) {
+/**
+ * Every string held by the running page's TanStack Query caches, queries and mutations alike (keys, state, data and
+ * variables), reached through React's fiber tree; null when no QueryClient is found.
+ */
+function cachedStrings(page: Page) {
   return page.evaluate(() => {
     type Fiber = { memoizedProps?: { client?: unknown }; return?: Fiber };
-    type Client = { getQueryCache: () => { getAll: () => { queryKey: unknown; state: unknown }[] } };
+    type Entry = { state: unknown; queryKey?: unknown; mutationKey?: unknown; options?: unknown };
+    type Client = {
+      getQueryCache: () => { getAll: () => Entry[] };
+      getMutationCache: () => { getAll: () => Entry[] };
+    };
     const start = document.querySelector("main");
     const key = start && Object.keys(start).find((name) => name.startsWith("__reactFiber$"));
     let fiber = key ? (start as unknown as Record<string, Fiber>)[key] : undefined;
     while (fiber && !(fiber.memoizedProps?.client as Partial<Client> | undefined)?.getQueryCache) fiber = fiber.return;
     const client = fiber?.memoizedProps?.client as Client | undefined;
     if (!client) return null;
-    const seen = new WeakSet<object>();
-    return JSON.stringify(
-      client
-        .getQueryCache()
-        .getAll()
-        .map((query) => ({ key: query.queryKey, state: query.state })),
-      (_name, value: unknown) => {
-        if (typeof value === "object" && value !== null) {
-          if (seen.has(value)) return undefined;
-          seen.add(value);
-        }
-        return value;
-      },
-    );
+    const strings: string[] = [];
+    // ancestors only, so a value shared by two entries is read in both
+    const walk = (value: unknown, ancestors: object[]) => {
+      if (typeof value === "string") strings.push(value);
+      if (typeof value !== "object" || value === null || ancestors.includes(value)) return;
+      for (const child of Object.values(value)) walk(child, [...ancestors, value]);
+    };
+    const entries = [...client.getQueryCache().getAll(), ...client.getMutationCache().getAll()];
+    for (const entry of entries) walk([entry.queryKey, entry.mutationKey, entry.state], []);
+    return { entries: entries.length, text: strings.join("\n") };
   });
+}
+
+/** A recorder, installed before any page script, of every value written to localStorage or sessionStorage. */
+async function recordStorageWrites(page: Page) {
+  await page.addInitScript(() => {
+    const writes: string[] = [];
+    (window as unknown as { __storageWrites: string[] }).__storageWrites = writes;
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      writes.push(`${key}=${value}`);
+      return setItem.call(this, key, value);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { __storageWrites?: string[] }).__storageWrites ?? []);
 }
 
 test("A1: a verified user creates a key and sees its secret once, with a copy button and a warning", async ({
@@ -149,16 +179,28 @@ test("A3: revoke asks for confirmation, then removes only that key's row", async
 test("A5: a wallet that never registered is told to register, with a way to do it", async ({ page, wallet }) => {
   await signIn(page, wallet, "/api-keys");
 
-  await expect(page.getByRole("link", { name: /regist|sign up|add (an |your )?email/i }).first()).toBeVisible();
+  await expect(registerStep(page)).toBeVisible();
+  await settle(page);
+  await expect(verifyStep(page)).toBeHidden();
 });
 
 test("A5: an unconfirmed email is told to confirm it, with a link to the email flow", async ({ page, wallet }) => {
   await register(page, wallet);
   await wallet.revisit("/api-keys");
+  await settle(page);
 
-  await submitKey(page, "Deploy key", [grantable[0]!.label]);
+  // The refusal may come before submitting (creation blocked) or from Atlas after it; both end at the same next step.
+  if (await createOpener(page).isVisible()) await createOpener(page).click();
+  // isEditable and isEnabled wait for an element, so each is asked only of one already on screen
+  if ((await nameField(page).isVisible()) && (await nameField(page).isEditable())) {
+    await nameField(page).fill("Deploy key");
+    await pickScope(page, grantable[0]!.label);
+    if ((await createButton(page).isVisible()) && (await createButton(page).isEnabled()))
+      await createButton(page).click();
+  }
 
-  await expect(page.getByRole("link", { name: /verif|confirm|email/i }).first()).toBeVisible();
+  await expect(verifyStep(page)).toBeVisible();
+  await expect(registerStep(page)).toBeHidden();
   expect(await pageText(page)).not.toMatch(SECRET_PATTERN);
 });
 
@@ -176,9 +218,13 @@ test("A5: a scope Atlas will not let the user grant gets its own message", async
 
   await createButton(page).click();
 
-  await expect
-    .poll(() => linesAddedSince(page, before))
-    .toMatch(/not (be )?(allowed|permitted|available)|cannot|can.?t|isn.?t|aren.?t|permission|scope/i);
+  await expect.poll(() => linesAddedSince(page, before)).toMatch(SCOPE_TOPIC);
+  const added = await linesAddedSince(page, before);
+  expect(added).toMatch(REFUSAL);
+  expect(added).not.toMatch(NAME_TOPIC);
+  expect(added).not.toMatch(UNSUPPORTED);
+  await expect(registerStep(page)).toBeHidden();
+  await expect(verifyStep(page)).toBeHidden();
   expect(await pageText(page)).not.toMatch(SECRET_PATTERN);
 });
 
@@ -192,7 +238,13 @@ test("A5: a name Atlas refuses shows its message inline, and the nearest valid n
 
   await createButton(page).click();
 
-  await expect.poll(() => linesAddedSince(page, before)).toMatch(/name|letter|character/i);
+  await expect.poll(() => linesAddedSince(page, before)).toMatch(NAME_TOPIC);
+  const added = await linesAddedSince(page, before);
+  expect(added).toMatch(NAME_RULE);
+  expect(added).not.toMatch(SCOPE_TOPIC);
+  expect(added).not.toMatch(UNSUPPORTED);
+  await expect(registerStep(page)).toBeHidden();
+  await expect(verifyStep(page)).toBeHidden();
   expect(await pageText(page)).not.toMatch(SECRET_PATTERN);
   await nameField(page).fill("Deploy key");
   await createButton(page).click();
@@ -211,6 +263,9 @@ test("A5/D4: the name field holds 25 characters, and a 25-character name is crea
 });
 
 test("A5: an Atlas without API keys says keys are not available yet", async ({ page, wallet }) => {
+  await verifiedUser(page, wallet);
+  await settle(page);
+  const before = await page.evaluate(() => document.body.innerText);
   // The deployed Atlas has no apiKeys field: Apollo answers any document that names one with a 400 validation error.
   await page.route("**/graphql", async (route) => {
     const body = route.request().postData() ?? "";
@@ -230,31 +285,48 @@ test("A5: an Atlas without API keys says keys are not available yet", async ({ p
       }),
     });
   });
-  await page.goto("/api-keys");
-  await wallet.connect();
-  const before = await page.evaluate(() => document.body.innerText);
 
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await wallet.revisit("/api-keys");
 
-  await expect
-    .poll(() => linesAddedSince(page, before))
-    .toMatch(
-      /not (yet )?(available|supported|ready|enabled)|coming soon|unavailable|isn.?t (available|ready)|not .*yet/i,
-    );
+  await expect.poll(() => linesAddedSince(page, before)).toMatch(UNSUPPORTED);
+  const added = await linesAddedSince(page, before);
+  expect(added).not.toMatch(SCOPE_TOPIC);
+  expect(added).not.toMatch(NAME_TOPIC);
+  await expect(registerStep(page)).toBeHidden();
+  await expect(verifyStep(page)).toBeHidden();
 });
 
-test("A6/T1/T2: once the dialog closes, no storage and no cached query holds the secret", async ({ page, wallet }) => {
+test("A6/T1: no write to localStorage or sessionStorage ever holds the secret, open dialog included", async ({
+  page,
+  wallet,
+}) => {
+  const storageWrites = await recordStorageWrites(page);
   await verifiedUser(page, wallet);
 
-  const { secret } = await createKey(page, "Deploy key", [grantable[0]!.label]);
+  await submitKey(page, "Deploy key", [grantable[0]!.label]);
 
+  const secret = await secretIn(page.getByRole("dialog"));
+  const whileOpen = await storageWrites();
+  await closeSecretDialog(page);
+  const writes = await storageWrites();
+  expect(writes.slice(0, whileOpen.length)).toEqual(whileOpen);
+  expect(writes.filter((entry) => entry.includes(secret) || entry.includes("sk_kleros_"))).toEqual([]);
   const stored = await page.evaluate(() =>
     [localStorage, sessionStorage].flatMap((storage) =>
       Object.keys(storage).map((key) => `${key}=${storage.getItem(key)}`),
     ),
   );
   expect(stored.filter((entry) => entry.includes("sk_kleros_"))).toEqual([]);
-  await expect.poll(() => queryCacheJson(page), { message: "the page's QueryClient" }).not.toBeNull();
-  await expect.poll(async () => (await queryCacheJson(page))?.includes(secret)).toBe(false);
-  expect(await queryCacheJson(page)).not.toMatch(SECRET_SLICE);
+});
+
+test("A6/T2: once the dialog closes, no cached query or mutation holds the secret", async ({ page, wallet }) => {
+  await verifiedUser(page, wallet);
+
+  const { secret } = await createKey(page, "Deploy key", [grantable[0]!.label]);
+
+  await expect.poll(() => cachedStrings(page), { message: "the page's QueryClient" }).not.toBeNull();
+  await expect.poll(async () => (await cachedStrings(page))?.text.includes(secret)).toBe(false);
+  const cached = await cachedStrings(page);
+  expect(cached!.entries).toBeGreaterThan(0);
+  expect(cached!.text).not.toMatch(SECRET_SLICE);
 });

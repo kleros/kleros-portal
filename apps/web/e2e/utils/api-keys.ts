@@ -49,16 +49,26 @@ export async function verifiedUser(page: Page, wallet: WalletFixture) {
 
 export const nameField = (page: Page) => page.getByRole("textbox", { name: /name/i });
 
+/** An enabled button that opens the create form; a disabled one is never clicked. */
+export const createOpener = (page: Page) => page.getByRole("button", { name: /create|new/i, disabled: false }).first();
+
+/** Lets the page finish loading its keys, so what it offers is what it means to offer. */
+export async function settle(page: Page) {
+  await page.waitForLoadState("networkidle");
+}
+
 /** Shows the create form, behind a button or already on the page. */
 export async function openCreateForm(page: Page) {
+  await settle(page);
   const field = nameField(page);
-  if (!(await field.isVisible()))
-    await page
-      .getByRole("button", { name: /create|new/i })
-      .first()
-      .click();
+  if (!(await field.isVisible())) await createOpener(page).click();
   await expect(field).toBeVisible();
 }
+
+/** Next steps that only one refusal gives: register an account, or confirm the email. */
+export const registerStep = (page: Page) =>
+  page.getByRole("link", { name: /regist|sign up|add (an |your )?email/i }).first();
+export const verifyStep = (page: Page) => page.getByRole("link", { name: /verif|confirm/i }).first();
 
 /** Ticks the scope whose control is labelled `label`, through its label as a person does. */
 export async function pickScope(page: Page, label: string) {

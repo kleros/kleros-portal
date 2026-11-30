@@ -256,9 +256,10 @@ describe("apiKeys (A8)", () => {
 
   it("A8: leaves out keys that belong to another account", async () => {
     const owner = await verified();
-    await create(owner.token, { name: "Owner's", scopes: ["ipfs:upload:courtv2"] });
+    await create(owner.token, { name: "Owner", scopes: ["ipfs:upload:courtv2"] });
     const other = await verified();
 
+    expect(await list(owner.token)).toHaveLength(1);
     expect(await list(other.token)).toEqual([]);
   });
 
@@ -298,7 +299,7 @@ describe("revokeApiKey (A8)", () => {
 
   it("A8: refuses another account's key and a missing one alike, with ApiKeyNotFoundError", async () => {
     const owner = await verified();
-    const foreign = (await create(owner.token, { name: "Owner's", scopes: ["ipfs:upload:courtv2"] })).data
+    const foreign = (await create(owner.token, { name: "Owner", scopes: ["ipfs:upload:courtv2"] })).data
       ?.createApiKey as CreatedKey;
     const other = await verified();
     const missingId = foreign.id + 1000;

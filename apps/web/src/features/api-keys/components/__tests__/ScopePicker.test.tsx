@@ -47,6 +47,16 @@ describe("ScopePicker, given a list (A4)", () => {
 
     expect(offered("Publish stable builds")).toEqual([]);
   });
+
+  it("A4: offers a scope the list marks self-grantable, whatever its id", () => {
+    const flipped = [
+      { id: "ipfs:upload:pohv2", label: "Upload humanity files", description: "Granted here", selfGrantable: true },
+    ];
+
+    render(<ScopePicker scopes={flipped} value={[]} onChange={() => {}} />);
+
+    expect(offered("Upload humanity files")).not.toEqual([]);
+  });
 });
 
 describe("ScopePicker, given the scope module's list (A4)", () => {

@@ -1,7 +1,7 @@
 import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
 import { useAtlasProvider } from "@kleros/kleros-app";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Kind, parse, type OperationDefinitionNode } from "graphql";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -22,7 +22,9 @@ vi.mock("@kleros/kleros-app", async (importOriginal) => ({
 
 // The shape Atlas's createApiKey returns (CreateApiKeyResult, d7cbe633): sk_kleros_ plus 43 base62 characters.
 const SECRET = `sk_kleros_${"Q7v".repeat(14)}x`;
-const CONSOLE_METHODS = ["log", "info", "warn", "error", "debug", "trace", "table", "dir", "dirxml", "group"] as const;
+/** Every function on `console` in this runtime, so a method added later is watched too. */
+const consoleMethods = () =>
+  (Object.keys(console) as (keyof Console)[]).filter((name) => typeof console[name] === "function");
 
 const router = {
   back: vi.fn(),
@@ -127,7 +129,11 @@ afterEach(() => {
 
 it("T3/A6: passes the secret to no console method while creating a key and closing its dialog", async () => {
   serveAtlas();
-  const consoleCalls = CONSOLE_METHODS.map((method) => vi.spyOn(console, method).mockImplementation(() => {}));
+  const methods = consoleMethods();
+  // vi.spyOn's overloads cannot take a union of method names, so each spy is typed loosely here.
+  const consoleCalls = methods.map((method) =>
+    vi.spyOn(console as unknown as Record<string, (...args: unknown[]) => void>, method).mockImplementation(() => {}),
+  );
   const user = userEvent.setup();
   const scope = SCOPES.find((entry) => entry.selfGrantable)!;
   renderWithQuery(
@@ -137,19 +143,23 @@ it("T3/A6: passes the secret to no console method while creating a key and closi
   );
 
   if (!screen.queryByLabelText(/name/i)) {
-    await user.click((await screen.findAllByRole("button", { name: /create|new/i }))[0]!);
+    const openers = await screen.findAllByRole("button", { name: /create|new/i });
+    await user.click(openers.find((button) => !button.hasAttribute("disabled"))!);
   }
   await user.type(await screen.findByLabelText(/name/i), "Deploy key");
   await user.click(screen.getAllByLabelText(new RegExp(scope.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))[0]!);
   await user.click(screen.getAllByRole("button", { name: /create/i }).at(-1)!);
   await waitFor(() => expect(screenText()).toContain(SECRET));
-  await user.click(screen.getByRole("button", { name: /close|done|saved|copied|got it|continue/i }));
+  const dialog = screen.getAllByRole("dialog").at(-1)!;
+  await user.click(
+    within(dialog).getAllByRole("button", { name: /close|done|i.?(ve| have) (saved|copied)|got it|continue/i })[0]!,
+  );
   await waitFor(() => expect(screenText()).not.toContain(SECRET));
 
   const leaks = consoleCalls.flatMap((spy, index) =>
     spy.mock.calls
       .filter((args) => args.some((arg) => asText(arg).includes(SECRET)))
-      .map(() => `console.${CONSOLE_METHODS[index]}`),
+      .map(() => `console.${methods[index]}`),
   );
   expect(leaks).toEqual([]);
 });
