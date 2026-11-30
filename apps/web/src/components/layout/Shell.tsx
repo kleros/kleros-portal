@@ -16,8 +16,8 @@ import { siteConfig } from "@/config/site";
 import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
-  { label: "Notifications", href: paths.notifications.getHref(), soon: false },
-  { label: "API keys", href: paths.apiKeys.getHref(), soon: true },
+  { label: "Notifications", href: paths.notifications.getHref() },
+  { label: "API keys", href: paths.apiKeys.getHref() },
 ] as const;
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -55,11 +55,6 @@ export function Shell({ children }: { children: ReactNode }) {
                   )}
                 >
                   {item.label}
-                  {item.soon ? (
-                    <span className="border-klerosUIComponentsStroke text-klerosUIComponentsSecondaryText rounded-full border px-1.5 text-[11px] leading-4 font-normal">
-                      Soon
-                    </span>
-                  ) : null}
                 </Link>
               );
             })}
