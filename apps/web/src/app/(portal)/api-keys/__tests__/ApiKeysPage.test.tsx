@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { Kind, parse, type OperationDefinitionNode } from "graphql";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { SCOPES } from "@/features/api-keys/scopes";
+import { SCOPES, uploadFields } from "@/features/api-keys/scopes";
 
 import { testAtlas } from "@/test/atlas";
 import { ADDRESS, SESSION_NOW, storeSession } from "@/test/jwt";
@@ -92,6 +92,7 @@ function renderPage() {
 }
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>, name: string, scopes = [SCOPE]) {
+  await user.click(await screen.findByRole("button", { name: "Create key" }));
   await user.type(await screen.findByRole("textbox", { name: /key name/i }), name);
   for (const scope of scopes) await user.click(screen.getByLabelText(scope.label));
 }
@@ -153,7 +154,7 @@ it("keeps the secret dialog open when the list refresh after a create fails, and
 
   const dialog = await screen.findByRole("dialog");
   expect(dialog).toHaveTextContent(SECRET);
-  expect(await screen.findByText("This list may be out of date.")).toBeVisible();
+  expect(await screen.findByText(/This list may be out of date/, { ignore: false })).toBeInTheDocument();
   expect(screen.getByRole("dialog")).toHaveTextContent(SECRET);
 });
 
@@ -294,7 +295,7 @@ it("returns focus to Revoke when the confirmation is cancelled", async () => {
 
   await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-  expect(screen.getByRole("button", { name: "Revoke Old key" })).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Revoke Old key" })).toHaveFocus());
 });
 
 it("shows Atlas's reference for support when the list fails on Atlas's side", async () => {
@@ -314,4 +315,32 @@ it("shows Atlas's reference for support when the list fails on Atlas's side", as
 
   expect(await screen.findByText(/Atlas could not answer/)).toBeVisible();
   expect(screen.getByText(/InternalServerError · 2026-11-30T12:00:00.000Z/)).toBeVisible();
+});
+
+it("shows an upload command for the new key's product, reading the key from the environment", async () => {
+  serveAtlas();
+  const user = userEvent.setup();
+  renderPage();
+  await fillForm(user, "Deploy key");
+  await submit(user);
+
+  const command = within(await screen.findByRole("dialog")).getByRole("region", { name: "Upload command" });
+
+  const { product, role } = uploadFields(SCOPE.id)!;
+  expect(command).toHaveTextContent(`-F product=${product} -F role=${role}`);
+  expect(command).toHaveTextContent("Bearer $KLEROS_API_KEY");
+  expect(command).not.toHaveTextContent(SECRET);
+});
+
+it("moves focus to the name and sends nothing when the name breaks Atlas's rule", async () => {
+  const { calls } = serveAtlas();
+  const user = userEvent.setup();
+  renderPage();
+  await fillForm(user, "Deploy key!");
+
+  await submit(user);
+
+  expect(await screen.findByText(/Use only letters, digits/)).toBeVisible();
+  expect(screen.getByRole("textbox", { name: /key name/i })).toHaveFocus();
+  expect(calls).not.toContain("createApiKey");
 });

@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useRef, useState } from "react";
 
-import { Button } from "@kleros/ui-components-library";
+import { Button, Modal } from "@kleros/ui-components-library";
+
+import KeyIcon from "@/assets/svgs/key.svg";
+
+import { cn } from "@/utils/cn";
 
 import type { ApiKey } from "../api/get-api-keys";
 import { useRevokeApiKey } from "../api/revoke-api-key";
@@ -17,122 +21,184 @@ interface ApiKeyListProps {
   /** Set when the last refresh failed and `keys` may be out of date. */
   refreshFailed?: boolean;
   retry?: () => void;
+  /** The key created last, which the list brings to the eye once. */
+  newKeyId?: number;
 }
 
-/** The user's active keys, each with what it may do and a revoke that asks first. */
-export function ApiKeyList({ keys, refreshFailed, retry }: ApiKeyListProps) {
+const byNewest = (a: ApiKey, b: ApiKey) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
+
+/** The user's active keys, newest first, each with what it may do and a revoke that asks first. */
+export function ApiKeyList({ keys, refreshFailed, retry, newKeyId }: ApiKeyListProps) {
   const [announcement, setAnnouncement] = useState("");
+  const [revoking, setRevoking] = useState<{ key: ApiKey; opener: HTMLElement | null } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   const onRevoked = (key: ApiKey) => {
+    setRevoking(null);
     setAnnouncement(`${key.name || "Unnamed key"} was revoked.`);
-    heading.current?.focus();
+    // after the dialog's focus scope has unmounted and restored focus
+    requestAnimationFrame(() => heading.current?.focus());
   };
 
   return (
     <section
       aria-labelledby={KEYS_HEADING_ID}
-      className="border-klerosUIComponentsStroke bg-klerosUIComponentsWhiteBackground rounded-base flex flex-col gap-4 border p-4 sm:p-6"
+      className="border-klerosUIComponentsStroke bg-klerosUIComponentsWhiteBackground rounded-base flex flex-col border"
     >
-      <h2 id={KEYS_HEADING_ID} ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
-        Your keys
-      </h2>
-      <p role="status" className="text-klerosUIComponentsSecondaryText text-sm empty:hidden">
-        {announcement}
-      </p>
+      <div className="border-klerosUIComponentsStroke flex flex-wrap items-center gap-3 border-b px-4 py-3 sm:px-6">
+        <h2 id={KEYS_HEADING_ID} ref={heading} tabIndex={-1} className="text-base font-semibold outline-none">
+          Your keys
+        </h2>
+        {keys.length > 0 ? (
+          <span className="bg-klerosUIComponentsLightBackground text-klerosUIComponentsSecondaryText rounded-full px-2 py-0.5 text-xs tabular-nums">
+            {keys.length}
+          </span>
+        ) : null}
+        <p role="status" className="text-klerosUIComponentsSecondaryText ml-auto text-sm empty:hidden">
+          {announcement}
+        </p>
+      </div>
+
       {refreshFailed ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-klerosUIComponentsSecondaryText">This list may be out of date.</span>
+        <div
+          role="alert"
+          className="bg-klerosUIComponentsWarningLight flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm sm:px-6"
+        >
+          <span>This list may be out of date: the last refresh failed.</span>
           {retry ? <Button small variant="secondary" text="Refresh" onPress={retry} /> : null}
         </div>
       ) : null}
+
       {keys.length === 0 ? (
-        <p className="text-klerosUIComponentsSecondaryText text-sm">No keys yet.</p>
+        <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+          <span className="bg-klerosUIComponentsLightBackground text-klerosUIComponentsSecondaryText grid size-12 place-items-center rounded-full">
+            <KeyIcon aria-hidden className="size-6" />
+          </span>
+          <div className="flex flex-col gap-1">
+            <p className="font-semibold">No keys yet</p>
+            <p className="text-klerosUIComponentsSecondaryText max-w-sm text-sm leading-5">
+              Create a key for each script or server that uploads files, so you can revoke one without touching the
+              others.
+            </p>
+          </div>
+        </div>
       ) : (
         <ul className="divide-klerosUIComponentsStroke flex flex-col divide-y">
-          {keys.map((key) => (
-            <ApiKeyRow key={key.id} apiKey={key} onRevoked={() => onRevoked(key)} />
+          {[...keys].sort(byNewest).map((key) => (
+            <ApiKeyRow
+              key={key.id}
+              apiKey={key}
+              isNew={key.id === newKeyId}
+              onRevoke={() => setRevoking({ key, opener: document.activeElement as HTMLElement | null })}
+            />
           ))}
         </ul>
       )}
+
+      {revoking ? (
+        <RevokeDialog
+          apiKey={revoking.key}
+          onRevoked={() => onRevoked(revoking.key)}
+          onCancel={() => {
+            setRevoking(null);
+            requestAnimationFrame(() => revoking.opener?.focus());
+          }}
+        />
+      ) : null}
     </section>
   );
 }
 
-/** Focuses the first button inside `container` once `when` turns true. */
-function useFocusFirstButton(container: RefObject<HTMLElement | null>, when: boolean) {
-  useEffect(() => {
-    if (when) container.current?.querySelector("button")?.focus();
-  }, [container, when]);
-}
-
 // Name, prefix, scopes, date and actions are direct children of the row, so the row is the smallest element holding them all.
-function ApiKeyRow({ apiKey, onRevoked }: { apiKey: ApiKey; onRevoked: () => void }) {
-  const [confirming, setConfirming] = useState(false);
-  const revoke = useRevokeApiKey(onRevoked);
-  const confirm = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLDivElement>(null);
-  const [returnFocus, setReturnFocus] = useState(false);
-  useFocusFirstButton(confirm, confirming);
-  useFocusFirstButton(opener, !confirming && returnFocus);
-
-  const cancel = () => {
-    revoke.reset();
-    setConfirming(false);
-    setReturnFocus(true);
-  };
-
+function ApiKeyRow({ apiKey, isNew, onRevoke }: { apiKey: ApiKey; isNew: boolean; onRevoke: () => void }) {
   return (
-    <li className="flex min-w-0 flex-col gap-2 py-4 first:pt-0 last:pb-0">
-      <p className="min-w-0 font-semibold break-words">
-        {apiKey.name || <span className="text-klerosUIComponentsSecondaryText italic">Unnamed key</span>}
+    <li
+      className={cn(
+        "grid min-w-0 gap-x-6 gap-y-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-6",
+        "hover:bg-klerosUIComponentsLightBackground transition-colors duration-150",
+        isNew && "motion-safe:animate-highlight",
+      )}
+    >
+      <p className="min-w-0 font-semibold break-words sm:col-start-1">
+        {apiKey.name || <span className="text-klerosUIComponentsSecondaryText font-normal italic">Unnamed key</span>}
       </p>
-      <code className="text-klerosUIComponentsSecondaryText font-mono text-sm break-all">{apiKey.keyPrefix}…</code>
-      <ul aria-label="Scopes" className="flex flex-wrap gap-2">
+      <code className="text-klerosUIComponentsSecondaryText font-mono text-xs break-all sm:col-start-1">
+        {apiKey.keyPrefix}…
+      </code>
+      <ul aria-label="Scopes" className="flex flex-wrap gap-1.5 sm:col-start-1">
         {apiKey.scopes.map((scope) => (
           <li
             key={scope}
-            className="border-klerosUIComponentsStroke rounded-base border px-2 py-0.5 text-xs break-words"
+            className="bg-klerosUIComponentsLightBackground border-klerosUIComponentsStroke rounded-full border px-2.5 py-0.5 text-xs break-words"
           >
             {scopeLabel(scope)}
           </li>
         ))}
       </ul>
-      <p className="text-klerosUIComponentsSecondaryText text-xs">Created {formatCreatedAt(apiKey.createdAt)}</p>
-      {confirming ? (
-        <div ref={confirm} role="group" aria-label="Confirm revoke" className="flex flex-col gap-2">
-          <p className="text-sm">Revoke this key? Anything using it stops working at once.</p>
-          {revoke.isError ? (
-            <p role="alert" className="text-klerosUIComponentsError text-sm">
-              {revoke.problem === "session"
-                ? "Your session ended. Sign in again; the key was not revoked."
-                : "The key was not revoked. Try again."}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-3">
-            <Button small variant="secondary" text="Cancel" isDisabled={revoke.isPending} onPress={cancel} />
-            <Button
-              small
-              text={revoke.isPending ? "Revoking…" : "Revoke key"}
-              isDisabled={revoke.isPending}
-              onPress={() => revoke.mutate(apiKey.id)}
-            />
-          </div>
-        </div>
-      ) : (
-        <div ref={opener} className="self-start">
-          <Button
-            small
-            variant="secondary"
-            text="Revoke"
-            aria-label={`Revoke ${apiKey.name || "unnamed key"}`}
-            onPress={() => {
-              setReturnFocus(false);
-              setConfirming(true);
-            }}
-          />
-        </div>
-      )}
+      <div className="flex items-center justify-between gap-4 pt-1 sm:col-start-2 sm:row-span-3 sm:row-start-1 sm:flex-col sm:items-end sm:justify-start sm:gap-2 sm:pt-0">
+        <p className="text-klerosUIComponentsSecondaryText text-xs" title={new Date(apiKey.createdAt).toLocaleString()}>
+          Created {formatCreatedAt(apiKey.createdAt)}
+        </p>
+        <Button
+          small
+          variant="secondary"
+          text="Revoke"
+          aria-label={`Revoke ${apiKey.name || "unnamed key"}`}
+          onPress={onRevoke}
+        />
+      </div>
     </li>
+  );
+}
+
+function RevokeDialog({
+  apiKey,
+  onRevoked,
+  onCancel,
+}: {
+  apiKey: ApiKey;
+  onRevoked: () => void;
+  onCancel: () => void;
+}) {
+  const revoke = useRevokeApiKey(onRevoked);
+  const name = apiKey.name || "unnamed key";
+
+  return (
+    <Modal
+      isOpen
+      fluid
+      isDismissable={!revoke.isPending}
+      onOpenChange={(open) => {
+        if (!open && !revoke.isPending) onCancel();
+      }}
+      ariaLabel={`Revoke ${name}`}
+      className="flex w-[min(440px,calc(100vw-32px))] flex-col gap-5 p-6 motion-safe:animate-dialog-in"
+    >
+      <div className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold break-words">Revoke {name}?</h2>
+        <p className="text-klerosUIComponentsSecondaryText text-sm leading-5">
+          Anything using <code className="font-mono text-xs break-all">{apiKey.keyPrefix}…</code> stops working at once,
+          and Atlas refuses its uploads. You can&apos;t undo this.
+        </p>
+      </div>
+      {revoke.isError ? (
+        <p role="alert" className="text-klerosUIComponentsError text-sm">
+          {revoke.problem === "session"
+            ? "Your session ended. Sign in again; the key was not revoked."
+            : "The key was not revoked. Try again."}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap justify-end gap-3">
+        <Button small variant="secondary" text="Cancel" autoFocus isDisabled={revoke.isPending} onPress={onCancel} />
+        <Button
+          small
+          text={revoke.isPending ? "Revoking…" : "Revoke key"}
+          isLoading={revoke.isPending}
+          isDisabled={revoke.isPending}
+          className="bg-klerosUIComponentsError border-klerosUIComponentsError"
+          onPress={() => revoke.mutate(apiKey.id)}
+        />
+      </div>
+    </Modal>
   );
 }

@@ -79,3 +79,19 @@ export const SCOPES: readonly Scope[] = [
 /** The label of a stored scope id, or the id itself when the list does not know it. */
 export const scopeLabel = (id: string, scopes: readonly Scope[] = SCOPES) =>
   scopes.find((scope) => scope.id === id)?.label ?? id;
+
+// Atlas d7cbe633 packages/api/src/ipfs: the `product` value `POST /ipfs/file` expects for each scope, and a `role` that
+// product accepts (productRolesRestrictions).
+const UPLOAD_FIELDS: Record<string, { product: string; role: string }> = {
+  "ipfs:upload:courtv1": { product: "CourtV1", role: "generic" },
+  "ipfs:upload:courtv2": { product: "CourtV2", role: "generic" },
+  "ipfs:upload:foresight": { product: "Foresight", role: "foresight-metadata" },
+  "ipfs:upload:curate": { product: "Curate", role: "generic" },
+  "ipfs:upload:escrow": { product: "Escrow", role: "generic" },
+  "ipfs:upload:governor": { product: "Governor", role: "generic" },
+  "ipfs:upload:reality": { product: "Reality", role: "generic" },
+  "ipfs:upload:tokenlist": { product: "TokenList", role: "generic" },
+};
+
+/** The multipart `product` and `role` an upload under `scopeId` sends, or undefined for a scope the portal never offers. */
+export const uploadFields = (scopeId: string) => UPLOAD_FIELDS[scopeId];
