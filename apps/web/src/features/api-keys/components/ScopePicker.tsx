@@ -2,7 +2,16 @@
 
 import { Checkbox } from "@kleros/ui-components-library";
 
+import { cn } from "@/utils/cn";
+
 import type { Scope } from "../scopes";
+
+// The library draws the unchecked box in the Stroke token, under WCAG 1.4.11's 3:1, and styles no focus.
+const CHECKBOX_CLASS = cn(
+  "rounded-base data-focus-visible:outline-2 data-focus-visible:outline-offset-2",
+  "data-focus-visible:outline-klerosUIComponentsPrimaryBlue",
+  "[&:not([data-selected])>div]:border-klerosUIComponentsSecondaryText",
+);
 
 interface ScopePickerProps {
   scopes: readonly Scope[];
@@ -25,6 +34,7 @@ export function ScopePicker({ scopes, value, onChange, isDisabled, errorId }: Sc
           <li key={scope.id} className="flex min-w-0 flex-col gap-1">
             <Checkbox
               small
+              className={CHECKBOX_CLASS}
               label={scope.label}
               isSelected={value.includes(scope.id)}
               isDisabled={isDisabled}

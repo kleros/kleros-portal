@@ -38,3 +38,32 @@ describe("API keys in the store", () => {
     expect(listApiKeys(store, ADDRESS).map((key) => key.id)).toEqual([1]);
   });
 });
+
+const codeOf = (action: () => unknown) => {
+  try {
+    action();
+    return "created";
+  } catch (error) {
+    return (error as { code?: string }).code;
+  }
+};
+
+describe("the order of Atlas's create checks", () => {
+  it("refuses bad input with 400 before asking whether the wallet is registered", () => {
+    const store = createStore();
+
+    expect(codeOf(() => createApiKey(store, ADDRESS, { name: "bad!", scopes: ["ipfs:upload:courtv2"] }))).toBe(
+      "HttpClientError",
+    );
+  });
+
+  it("refuses an empty scope list with 400", () => {
+    expect(codeOf(() => createApiKey(verifiedStore(), ADDRESS, { name: "ok", scopes: [] }))).toBe("HttpClientError");
+  });
+
+  it("refuses an unknown scope with 400, not as a scope the account may not grant", () => {
+    expect(codeOf(() => createApiKey(verifiedStore(), ADDRESS, { name: "ok", scopes: ["ipfs:upload:retired"] }))).toBe(
+      "HttpClientError",
+    );
+  });
+});

@@ -2,7 +2,7 @@ import { GraphQLError } from "graphql";
 import { ClientError } from "graphql-request";
 import { describe, expect, it } from "vitest";
 
-import { classifyApiKeyError, retryUnanswered } from "../errors";
+import { atlasErrorReference, classifyApiKeyError, NAME_RULE, retryUnanswered } from "../errors";
 
 const refusal = (message: string, extensions: Record<string, unknown>, status = 200) =>
   new ClientError(
@@ -18,7 +18,13 @@ describe("classifyApiKeyError", () => {
     ["Scopes not held by the account's roles: x", "ScopeAboveOwnerRolesError", 403, "scope"],
     ["Expired Token", "ExpiredTokenError", 401, "session"],
     ["Bad Request Exception", "HttpClientError", 400, "name"],
-    ["Internal Server Error", "InternalServerError", 500, "unknown"],
+    ["API key 1 not found", "ApiKeyNotFoundError", 403, "gone"],
+    [
+      "Something unexpected happened. Please note the timestamp and contact support",
+      "InternalServerError",
+      500,
+      "server",
+    ],
   ])("reads %s as %s's next step", (message, code, equivalentHTTPStatusCode, expected) => {
     expect(classifyApiKeyError(refusal(message, { code, equivalentHTTPStatusCode }))).toBe(expected);
   });
@@ -29,14 +35,55 @@ describe("classifyApiKeyError", () => {
     expect(classifyApiKeyError(error)).toBe("unsupported");
   });
 
-  it("reads a failure with no answer as unknown, and retries it", () => {
+  it("reads a schema without the create input type as unsupported", () => {
+    const error = refusal('Unknown type "CreateApiKeyInput".', { code: "GRAPHQL_VALIDATION_FAILED" }, 400);
+
+    expect(classifyApiKeyError(error)).toBe("unsupported");
+  });
+
+  it("reads a renamed field on an Atlas that has API keys as a server problem, not unsupported", () => {
+    const error = refusal(
+      'Cannot query field "keyPrefix" on type "ApiKeyDto".',
+      { code: "GRAPHQL_VALIDATION_FAILED" },
+      400,
+    );
+
+    expect(classifyApiKeyError(error)).toBe("server");
+  });
+
+  it("reads a failure with no answer as offline, and retries it", () => {
     const error = new TypeError("Failed to fetch");
 
-    expect(classifyApiKeyError(error)).toBe("unknown");
+    expect(classifyApiKeyError(error)).toBe("offline");
     expect(retryUnanswered(0, error)).toBe(true);
   });
 
   it("does not retry a refusal", () => {
     expect(retryUnanswered(0, refusal("Expired Token", { code: "ExpiredTokenError" }))).toBe(false);
+  });
+});
+
+describe("atlasErrorReference", () => {
+  it("gives Atlas's code and timestamp", () => {
+    const error = refusal("Something unexpected happened", {
+      code: "InternalServerError",
+      timestamp: "2026-11-30T12:00:00.000Z",
+    });
+
+    expect(atlasErrorReference(error)).toBe("InternalServerError · 2026-11-30T12:00:00.000Z");
+  });
+
+  it("gives nothing for a failure with no answer", () => {
+    expect(atlasErrorReference(new TypeError("Failed to fetch"))).toBeUndefined();
+  });
+});
+
+describe("NAME_RULE", () => {
+  it.each(["Deploy key_1.0-b", "Clé ünïcode 42", ""])("accepts %j", (name) => {
+    expect(NAME_RULE.test(name)).toBe(true);
+  });
+
+  it.each(["Deploy key!", "a/b", "tab\there"])("refuses %j", (name) => {
+    expect(NAME_RULE.test(name)).toBe(false);
   });
 });

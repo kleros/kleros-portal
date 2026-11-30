@@ -4,10 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { gql, type GraphQLClient } from "graphql-request";
 
 import { atlasClient } from "@/lib/atlas/client";
+import { atlasQueryKeys } from "@/lib/atlas/queryKeys";
 
 import { useAtlasSession } from "@/hooks/useAtlasSession";
 
-import { classifyApiKeyError, retryUnanswered, type ApiKeyProblem } from "../utils/errors";
+import { atlasErrorReference, classifyApiKeyError, retryUnanswered, type ApiKeyProblem } from "../utils/errors";
 
 /** A key as Atlas lists it; the secret is never part of it. */
 export interface ApiKey {
@@ -34,14 +35,17 @@ const API_KEYS = gql`
 export const fetchApiKeys = (client: GraphQLClient) =>
   client.request<{ apiKeys: ApiKey[] }>(API_KEYS).then((data) => data.apiKeys);
 
-export const apiKeysQueryKey = (address: string | undefined) => ["apiKeys", address?.toLowerCase()] as const;
+export const apiKeysQueryKey = atlasQueryKeys.apiKeys;
+
+/** A problem with loading the list; the list sends no input, so the input refusals never apply. */
+export type ListProblem = Exclude<ApiKeyProblem, "scope" | "name" | "gone">;
 
 export type ApiKeysState =
   | { status: "loading" }
-  | { status: "problem"; problem: Exclude<ApiKeyProblem, "scope" | "name">; retry: () => void }
-  | { status: "ready"; keys: ApiKey[] };
+  | { status: "problem"; problem: ListProblem; reference?: string; retry: () => void }
+  | { status: "ready"; keys: ApiKey[]; refreshFailed: boolean; retry: () => void };
 
-/** The signed-in user's active keys. */
+/** The signed-in user's active keys; a failed refresh keeps the keys already loaded. */
 export function useApiKeys(): ApiKeysState {
   const { address, token } = useAtlasSession();
   const query = useQuery({
@@ -50,16 +54,19 @@ export function useApiKeys(): ApiKeysState {
     enabled: Boolean(token),
     retry: retryUnanswered,
   });
+  const retry = () => void query.refetch();
 
+  // inside SignInGate a missing token means the stored one expired before kleros-app noticed
+  if (!token) return { status: "problem", problem: "session", retry };
+  if (query.data) return { status: "ready", keys: query.data, refreshFailed: query.isError, retry };
   if (query.isError) {
     const problem = classifyApiKeyError(query.error);
     return {
       status: "problem",
-      // the list sends no input, so an input refusal is not one the user can act on
-      problem: problem === "scope" || problem === "name" ? "unknown" : problem,
-      retry: () => void query.refetch(),
+      problem: problem === "scope" || problem === "name" || problem === "gone" ? "server" : problem,
+      reference: atlasErrorReference(query.error),
+      retry,
     };
   }
-  if (!query.data) return { status: "loading" };
-  return { status: "ready", keys: query.data };
+  return { status: "loading" };
 }

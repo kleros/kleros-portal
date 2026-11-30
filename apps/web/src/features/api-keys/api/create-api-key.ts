@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { gql, type GraphQLClient } from "graphql-request";
 
@@ -35,21 +37,32 @@ export const createApiKey = (client: GraphQLClient, input: CreateApiKeyInput) =>
     .then((data) => data.createApiKey);
 
 /**
- * Creates a key and hands its secret to `onSecret`. The mutation's own result leaves the secret out,
- * so it never enters the query client's mutation cache.
+ * Creates a key and hands it, secret included, to `onCreated`. The mutation's own result leaves the secret out, so it
+ * never enters the query client's mutation cache.
  */
-export function useCreateApiKey(onSecret: (secret: string) => void) {
+export function useCreateApiKey(onCreated: (key: ApiKey, secret: string) => void) {
   const queryClient = useQueryClient();
   const { address, token } = useAtlasSession();
+  // isPending reaches React a tick after mutate, so a second submit in that tick needs its own guard
+  const inFlight = useRef(false);
 
   const mutation = useMutation({
     mutationFn: async (input: CreateApiKeyInput): Promise<ApiKey> => {
       const { apiKey, ...key } = await createApiKey(atlasClient(token), input);
-      onSecret(apiKey);
+      onCreated(key, apiKey);
       return key;
+    },
+    onSettled: () => {
+      inFlight.current = false;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: apiKeysQueryKey(address) }),
   });
 
-  return { ...mutation, problem: mutation.isError ? classifyApiKeyError(mutation.error) : null };
+  const create = (input: CreateApiKeyInput) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    mutation.mutate(input);
+  };
+
+  return { ...mutation, create, problem: mutation.isError ? classifyApiKeyError(mutation.error) : null };
 }

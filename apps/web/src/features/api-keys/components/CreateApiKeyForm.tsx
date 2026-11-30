@@ -6,36 +6,44 @@ import { Button, TextField } from "@kleros/ui-components-library";
 
 import { ApiKeyNotice } from "./ApiKeyNotice";
 import { ScopePicker } from "./ScopePicker";
-import { SecretDialog } from "./SecretDialog";
 import { useCreateApiKey } from "../api/create-api-key";
+import type { ApiKey } from "../api/get-api-keys";
 import { SCOPES } from "../scopes";
+import { NAME_RULE } from "../utils/errors";
 
 /** Atlas's limit on a key's name. */
 const NAME_MAX = 25;
 
-/** Name and scopes for a new key; the secret shows in a dialog once Atlas creates it. */
-export function CreateApiKeyForm() {
+interface CreateApiKeyFormProps {
+  /** Receives each created key with its secret, which Atlas returns only this once. */
+  onCreated: (key: ApiKey, secret: string) => void;
+}
+
+/** Name and scopes for a new key; the form clears once Atlas creates it. */
+export function CreateApiKeyForm({ onCreated }: CreateApiKeyFormProps) {
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<string[]>([]);
   const [noScope, setNoScope] = useState(false);
-  const [secret, setSecret] = useState<string | null>(null);
-  const create = useCreateApiKey(setSecret);
+  const create = useCreateApiKey((key, secret) => {
+    setName("");
+    setScopes([]);
+    onCreated(key, secret);
+  });
+  const hintId = useId();
   const nameErrorId = useId();
   const scopeErrorId = useId();
 
-  const nameError = create.problem === "name" ? "Use only letters, digits, spaces and . _ - in the name." : null;
+  // Atlas gives the name and the scopes the same 400, so a name its rule accepts means a scope was refused
+  const inputRefused = create.problem === "name";
+  const nameRefused = inputRefused && !NAME_RULE.test(create.variables?.name ?? "");
+  const nameError = nameRefused ? "Use only letters, digits, spaces and . _ - in the name." : null;
   const scopeError = noScope
     ? "Pick at least one scope."
     : create.problem === "scope"
       ? "Your account isn't allowed to grant one of these scopes. Pick others."
-      : null;
-
-  const closeSecret = () => {
-    setSecret(null);
-    setName("");
-    setScopes([]);
-    create.reset();
-  };
+      : inputRefused && !nameRefused
+        ? "Atlas did not accept one of these scopes. Reload the page for the current list."
+        : null;
 
   return (
     <section
@@ -50,9 +58,8 @@ export function CreateApiKeyForm() {
         className="flex flex-col gap-5"
         onSubmit={(event) => {
           event.preventDefault();
-          if (create.isPending) return;
           if (scopes.length === 0) return setNoScope(true);
-          create.mutate({ name, scopes });
+          create.create({ name, scopes });
         }}
       >
         <div className="flex flex-col gap-2">
@@ -65,9 +72,12 @@ export function CreateApiKeyForm() {
             isDisabled={create.isPending}
             variant={nameError ? "error" : undefined}
             isInvalid={Boolean(nameError)}
-            aria-describedby={nameError ? nameErrorId : undefined}
+            aria-describedby={nameError ? `${hintId} ${nameErrorId}` : hintId}
             className="w-full [&_input]:w-full"
           />
+          <p id={hintId} className="text-klerosUIComponentsSecondaryText text-xs">
+            Optional. Up to {NAME_MAX} letters, digits, spaces or . _ -
+          </p>
           {nameError ? (
             <p id={nameErrorId} role="alert" className="text-klerosUIComponentsError text-sm">
               {nameError}
@@ -95,11 +105,13 @@ export function CreateApiKeyForm() {
 
         {create.problem === "registration" || create.problem === "verification" || create.problem === "unsupported" ? (
           <ApiKeyNotice problem={create.problem} />
-        ) : create.problem === "session" || create.problem === "unknown" ? (
+        ) : create.problem === "session" || create.problem === "server" || create.problem === "offline" ? (
           <p role="alert" className="text-klerosUIComponentsError text-sm">
             {create.problem === "session"
-              ? "Your session ended. Reload the page and sign in again."
-              : "The key was not created. Check your connection and try again."}
+              ? "Your session ended. Sign in again; no key was created."
+              : create.problem === "server"
+                ? "Atlas could not create the key. Try again in a minute."
+                : "The key was not created. Check your connection and try again."}
           </p>
         ) : null}
 
@@ -111,8 +123,6 @@ export function CreateApiKeyForm() {
           isDisabled={create.isPending}
         />
       </form>
-
-      {secret ? <SecretDialog secret={secret} onClose={closeSecret} /> : null}
     </section>
   );
 }
