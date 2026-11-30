@@ -29,7 +29,7 @@ function ApiKeys({ onCreate, newKeyId }: ApiKeysProps) {
 
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 motion-safe:animate-rise-in">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex max-w-xl flex-col gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">API keys</h1>
           <p className="text-klerosUIComponentsSecondaryText text-sm leading-5">
@@ -45,14 +45,7 @@ function ApiKeys({ onCreate, newKeyId }: ApiKeysProps) {
         <>
           {userKnown && unconfirmed ? <ApiKeyNotice problem="verification" /> : null}
           {state.status === "ready" ? (
-            <div className="motion-safe:animate-rise-in">
-              <ApiKeyList
-                keys={state.keys}
-                refreshFailed={state.refreshFailed}
-                retry={state.retry}
-                newKeyId={newKeyId}
-              />
-            </div>
+            <ApiKeyList keys={state.keys} refreshFailed={state.refreshFailed} retry={state.retry} newKeyId={newKeyId} />
           ) : (
             <div
               role="status"

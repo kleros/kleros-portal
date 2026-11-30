@@ -52,7 +52,6 @@
 /* Enter motion only, behind motion-safe, so reduced motion shows the end state at once. */
 @theme {
   --animate-dialog-in: dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-rise-in: rise-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-pop-in: pop-in 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
   --animate-highlight: highlight 1600ms ease-out;
 
@@ -60,11 +59,6 @@
   @keyframes dialog-in {
     from {
       transform: translateY(8px) scale(0.98);
-    }
-  }
-  @keyframes rise-in {
-    from {
-      transform: translateY(6px);
     }
   }
   @keyframes pop-in {
