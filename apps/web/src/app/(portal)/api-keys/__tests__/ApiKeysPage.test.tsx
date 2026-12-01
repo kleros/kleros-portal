@@ -326,8 +326,9 @@ it("shows an upload command for the new key's product, reading the key from the 
 
   const command = within(await screen.findByRole("dialog")).getByRole("region", { name: "Upload command" });
 
-  const { product, role } = uploadFields(SCOPE.id)!;
+  const { product, role, file, type } = uploadFields(SCOPE.id)!;
   expect(command).toHaveTextContent(`-F product=${product} -F role=${role}`);
+  expect(command).toHaveTextContent(`-F "file=@./${file};type=${type}"`);
   expect(command).toHaveTextContent("Bearer $KLEROS_API_KEY");
   expect(command).not.toHaveTextContent(SECRET);
 });

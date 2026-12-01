@@ -80,18 +80,33 @@ export const SCOPES: readonly Scope[] = [
 export const scopeLabel = (id: string, scopes: readonly Scope[] = SCOPES) =>
   scopes.find((scope) => scope.id === id)?.label ?? id;
 
-// Atlas d7cbe633 packages/api/src/ipfs: the `product` value `POST /ipfs/file` expects for each scope, and a `role` that
-// product accepts (productRolesRestrictions).
-const UPLOAD_FIELDS: Record<string, { product: string; role: string }> = {
-  "ipfs:upload:courtv1": { product: "CourtV1", role: "generic" },
-  "ipfs:upload:courtv2": { product: "CourtV2", role: "generic" },
-  "ipfs:upload:foresight": { product: "Foresight", role: "foresight-metadata" },
-  "ipfs:upload:curate": { product: "Curate", role: "generic" },
-  "ipfs:upload:escrow": { product: "Escrow", role: "generic" },
-  "ipfs:upload:governor": { product: "Governor", role: "generic" },
-  "ipfs:upload:reality": { product: "Reality", role: "generic" },
-  "ipfs:upload:tokenlist": { product: "TokenList", role: "generic" },
+// Atlas d7cbe633 packages/api/src/ipfs: the `product` value `POST /ipfs/file` expects for each scope, a `role` that
+// product accepts (productRolesRestrictions), and a sample file with a MIME type that role allows.
+const GENERIC = { role: "generic", file: "document.pdf", type: "application/pdf" };
+const UPLOAD_FIELDS: Record<string, { product: string; role: string; file: string; type: string }> = {
+  "ipfs:upload:courtv1": { product: "CourtV1", ...GENERIC },
+  "ipfs:upload:courtv2": { product: "CourtV2", ...GENERIC },
+  "ipfs:upload:foresight": {
+    product: "Foresight",
+    role: "foresight-metadata",
+    file: "metadata.json",
+    type: "application/json",
+  },
+  "ipfs:upload:curate": { product: "Curate", ...GENERIC },
+  "ipfs:upload:escrow": { product: "Escrow", ...GENERIC },
+  "ipfs:upload:governor": { product: "Governor", ...GENERIC },
+  "ipfs:upload:reality": { product: "Reality", ...GENERIC },
+  "ipfs:upload:tokenlist": { product: "TokenList", ...GENERIC },
 };
 
-/** The multipart `product` and `role` an upload under `scopeId` sends, or undefined for a scope the portal never offers. */
+/** The multipart `product`, `role` and a sample file an upload under `scopeId` sends; undefined for a scope never offered. */
 export const uploadFields = (scopeId: string) => UPLOAD_FIELDS[scopeId];
+
+// Atlas names permissions `resource:action:qualifier`; the first two parts are the group a picker can select at once.
+const GROUP_LABELS: Record<string, string> = { "ipfs:upload": "Uploads" };
+
+/** The `resource:action` group of a scope id. */
+export const scopeGroup = (scopeId: string) => scopeId.split(":").slice(0, 2).join(":");
+
+/** A group's name for people, or the group id when the list does not know it. */
+export const scopeGroupLabel = (group: string) => GROUP_LABELS[group] ?? group;

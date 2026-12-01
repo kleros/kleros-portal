@@ -16,11 +16,17 @@ import { uploadFields } from "../scopes";
 
 /** A working upload under the key's first scope, reading the key from an environment variable. */
 function uploadCommand(apiKey: ApiKey) {
-  const fields = apiKey.scopes.map(uploadFields).find(Boolean) ?? { product: "<product>", role: "<role>" };
+  const fields = apiKey.scopes.map(uploadFields).find(Boolean) ?? {
+    product: "<product>",
+    role: "<role>",
+    file: "<file>",
+    type: "<type>",
+  };
   return [
     `curl -X POST ${env.ATLAS_URI.replace(/\/$/, "")}/ipfs/file \\`,
     `  -H "Authorization: Bearer $KLEROS_API_KEY" \\`,
-    `  -F file=@./file.json -F name=file.json \\`,
+    // curl sends application/octet-stream unless told, and Atlas checks the declared type against the role
+    `  -F "file=@./${fields.file};type=${fields.type}" -F name=${fields.file} \\`,
     `  -F product=${fields.product} -F role=${fields.role}`,
   ].join("\n");
 }
