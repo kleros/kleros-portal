@@ -150,6 +150,6 @@ test("Implicit: the uploads group offers exactly the 8 self-grantable upload sco
   await openPicker(page, wallet);
   for (const label of UPLOAD_LABELS) await expect(scopeBox(page, label), label).toBeVisible();
   const uploadBoxes = page.getByRole("checkbox", { name: /uploads/i });
-  // the 8 scopes plus "All uploads"
-  await expect(uploadBoxes).toHaveCount(UPLOAD_LABELS.length + 1);
+  const selectAllBoxes = 1;
+  await expect(uploadBoxes).toHaveCount(UPLOAD_LABELS.length + selectAllBoxes);
 });

@@ -21,8 +21,8 @@ async function headerAddress(page: Page, wallet: WalletFixture): Promise<Locator
   const header = page.locator("header").first();
   const candidates = header.getByText(shortened);
   await expect(candidates.first()).toBeVisible();
-  // getByText can match a wrapper and its child; the last match in document order is the innermost.
-  return candidates.last();
+  const innermostMatch = candidates.last();
+  return innermostMatch;
 }
 
 async function connectOnApiKeys(page: Page, wallet: WalletFixture) {
@@ -60,10 +60,9 @@ test.describe("A1 header address is set in a monospace font", () => {
 
     const widths = await address.evaluate((el, fillers) => {
       const shown = (el.textContent ?? "").trim();
-      // Same length and punctuation as the shown address, every hex digit after 0x swapped for one filler.
-      const variants = [shown, ...fillers.map((filler) => shown.replace(/(?<=^0x.*)[0-9a-fA-F]/g, filler))];
+      const sameLengthVariants = [shown, ...fillers.map((filler) => shown.replace(/(?<=^0x.*)[0-9a-fA-F]/g, filler))];
       const parent = el.parentElement ?? document.body;
-      return variants.map((text) => {
+      return sameLengthVariants.map((text) => {
         const clone = el.cloneNode(false) as HTMLElement;
         clone.textContent = text;
         Object.assign(clone.style, {
