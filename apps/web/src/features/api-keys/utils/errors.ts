@@ -1,6 +1,14 @@
 /** What went wrong with an API key request, by the next step it asks of the user. */
 export type ApiKeyProblem =
-  "registration" | "verification" | "scope" | "name" | "gone" | "unsupported" | "session" | "server" | "offline";
+  | "registration"
+  | "verification"
+  | "scope"
+  | "invalid-input"
+  | "gone"
+  | "unsupported"
+  | "session"
+  | "server"
+  | "offline";
 
 type AtlasError = {
   message?: string;
@@ -34,7 +42,7 @@ export function classifyApiKeyError(error: unknown): ApiKeyProblem {
   const code = first.extensions?.code;
   if (code && BY_CODE[code]) return BY_CODE[code];
   if (code === "GRAPHQL_VALIDATION_FAILED" && API_KEY_SCHEMA.test(first.message ?? "")) return "unsupported";
-  if (first.extensions?.equivalentHTTPStatusCode === 400) return "name";
+  if (first.extensions?.equivalentHTTPStatusCode === 400) return "invalid-input";
   return "server";
 }
 

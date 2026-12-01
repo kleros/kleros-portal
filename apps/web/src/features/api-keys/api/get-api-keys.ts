@@ -38,7 +38,7 @@ export const fetchApiKeys = (client: GraphQLClient) =>
 export const apiKeysQueryKey = atlasQueryKeys.apiKeys;
 
 /** A problem with loading the list; the list sends no input, so the input refusals never apply. */
-export type ListProblem = Exclude<ApiKeyProblem, "scope" | "name" | "gone">;
+export type ListProblem = Exclude<ApiKeyProblem, "scope" | "invalid-input" | "gone">;
 
 export type ApiKeysState =
   | { status: "loading" }
@@ -56,14 +56,13 @@ export function useApiKeys(): ApiKeysState {
   });
   const retry = () => void query.refetch();
 
-  // inside SignInGate a missing token means the stored one expired before kleros-app noticed
   if (!token) return { status: "problem", problem: "session", retry };
   if (query.data) return { status: "ready", keys: query.data, refreshFailed: query.isError, retry };
   if (query.isError) {
     const problem = classifyApiKeyError(query.error);
     return {
       status: "problem",
-      problem: problem === "scope" || problem === "name" || problem === "gone" ? "server" : problem,
+      problem: problem === "scope" || problem === "invalid-input" || problem === "gone" ? "server" : problem,
       reference: atlasErrorReference(query.error),
       retry,
     };

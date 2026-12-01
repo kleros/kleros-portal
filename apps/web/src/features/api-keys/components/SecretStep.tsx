@@ -25,7 +25,6 @@ function uploadCommand(apiKey: ApiKey) {
   return [
     `curl -X POST ${env.ATLAS_URI.replace(/\/$/, "")}/ipfs/file \\`,
     `  -H "Authorization: Bearer $KLEROS_API_KEY" \\`,
-    // curl sends application/octet-stream unless told, and Atlas checks the declared type against the role
     `  -F "file=@./${fields.file};type=${fields.type}" -F name=${fields.file} \\`,
     `  -F product=${fields.product} -F role=${fields.role}`,
   ].join("\n");

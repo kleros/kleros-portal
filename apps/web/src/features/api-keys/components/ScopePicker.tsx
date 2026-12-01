@@ -11,8 +11,9 @@ import { scopeGroup, scopeGroupLabel, type Scope } from "../scopes";
 // The library draws the unchecked box in the Stroke token, under WCAG 1.4.11's 3:1, and styles no focus.
 const BOX_CLASS = "[&:not([data-selected])>div]:border-klerosUIComponentsSecondaryText";
 
-// The label's ::after covers the card, so a press anywhere on it toggles the box.
-const CHECKBOX_CLASS = cn("text-sm outline-none after:absolute after:inset-0 after:content-['']", BOX_CLASS);
+const STRETCHED_HIT_AREA = "after:absolute after:inset-0 after:content-['']";
+
+const CHECKBOX_CLASS = cn("text-sm outline-none", STRETCHED_HIT_AREA, BOX_CLASS);
 
 const CARD_CLASS = cn(
   "border-klerosUIComponentsStroke rounded-base relative flex min-w-0 items-center border px-3 py-2",

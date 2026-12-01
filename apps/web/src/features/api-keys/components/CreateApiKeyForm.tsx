@@ -33,13 +33,12 @@ export function CreateApiKeyForm({ onCreated, onCancel }: CreateApiKeyFormProps)
   const nameErrorId = useId();
   const scopeErrorId = useId();
 
-  // Atlas gives the name and the scopes the same 400; the name is checked before sending, so its 400 is about a scope
   const nameError = badName ? NAME_ERROR : null;
   const scopeError = noScope
     ? "Pick at least one scope."
     : create.problem === "scope"
       ? "Your account isn't allowed to grant one of these scopes. Pick others."
-      : create.problem === "name"
+      : create.problem === "invalid-input"
         ? "Atlas did not accept one of these scopes. Reload the page for the current list."
         : null;
 

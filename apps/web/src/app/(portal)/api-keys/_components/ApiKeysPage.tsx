@@ -10,6 +10,7 @@ import { useApiKeys } from "@/features/api-keys/api/get-api-keys";
 import { ApiKeyDialog, type ApiKeyDialogState } from "@/features/api-keys/components/ApiKeyDialog";
 import { ApiKeyList, KEYS_HEADING_ID } from "@/features/api-keys/components/ApiKeyList";
 import { ApiKeyNotice } from "@/features/api-keys/components/ApiKeyNotice";
+import { focusAfterDialogCloses } from "@/features/api-keys/utils/focus";
 
 import { SignInGate } from "@/components/auth/SignInGate";
 
@@ -71,7 +72,6 @@ function ApiKeys({ onCreate, newKeyId }: ApiKeysProps) {
 }
 
 export default function ApiKeysPage() {
-  // Held above the gate, so a session end or a failed refresh cannot unmount the only copy of the secret.
   const [dialog, setDialog] = useState<ApiKeyDialogState>({ step: "closed" });
   const [newKeyId, setNewKeyId] = useState<number>();
   const { isVerified } = useAtlasProvider();
@@ -83,8 +83,7 @@ export default function ApiKeysPage() {
   const close = () => {
     const wasSecret = dialog.step === "secret";
     setDialog({ step: "closed" });
-    // after the dialog's focus scope has unmounted and restored focus
-    if (wasSecret) requestAnimationFrame(() => document.getElementById(KEYS_HEADING_ID)?.focus());
+    if (wasSecret) focusAfterDialogCloses(() => document.getElementById(KEYS_HEADING_ID));
   };
 
   return (

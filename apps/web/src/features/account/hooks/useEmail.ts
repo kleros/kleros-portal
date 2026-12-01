@@ -30,8 +30,7 @@ export function useEmail() {
     return () => clearTimeout(timer);
   }, [until, tick]);
 
-  // a new or removed user starts from Atlas's defaults, and removing a user deletes its API keys
-  const resetPreferences = () =>
+  const invalidateUserOwnedQueries = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: atlasQueryKeys.allSubscriptions }),
       queryClient.invalidateQueries({ queryKey: atlasQueryKeys.allApiKeys }),
@@ -39,7 +38,7 @@ export function useEmail() {
 
   const add = useMutation({
     mutationFn: async (value: string) => orThrow(await atlas.addUser({ email: normaliseEmail(value) })),
-    onSuccess: resetPreferences,
+    onSuccess: invalidateUserOwnedQueries,
   });
 
   const change = useMutation({
@@ -56,7 +55,7 @@ export function useEmail() {
 
   const remove = useMutation({
     mutationFn: async () => orThrow(await atlas.deleteUser()),
-    onSuccess: resetPreferences,
+    onSuccess: invalidateUserOwnedQueries,
   });
 
   return {

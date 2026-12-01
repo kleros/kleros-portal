@@ -17,7 +17,7 @@ describe("classifyApiKeyError", () => {
     ["Scopes cannot be self-granted: x", "ScopeNotSelfGrantableError", 403, "scope"],
     ["Scopes not held by the account's roles: x", "ScopeAboveOwnerRolesError", 403, "scope"],
     ["Expired Token", "ExpiredTokenError", 401, "session"],
-    ["Bad Request Exception", "HttpClientError", 400, "name"],
+    ["Bad Request Exception", "HttpClientError", 400, "invalid-input"],
     ["API key 1 not found", "ApiKeyNotFoundError", 403, "gone"],
     [
       "Something unexpected happened. Please note the timestamp and contact support",

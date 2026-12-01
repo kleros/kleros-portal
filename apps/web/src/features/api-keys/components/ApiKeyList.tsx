@@ -11,6 +11,7 @@ import { cn } from "@/utils/cn";
 import type { ApiKey } from "../api/get-api-keys";
 import { useRevokeApiKey } from "../api/revoke-api-key";
 import { scopeLabel } from "../scopes";
+import { focusAfterDialogCloses } from "../utils/focus";
 import { formatCreatedAt } from "../utils/format";
 
 /** Id of the list's heading, which takes focus when a key leaves or the secret dialog closes. */
@@ -36,8 +37,7 @@ export function ApiKeyList({ keys, refreshFailed, retry, newKeyId }: ApiKeyListP
   const onRevoked = (key: ApiKey) => {
     setRevoking(null);
     setAnnouncement(`${key.name || "Unnamed key"} was revoked.`);
-    // after the dialog's focus scope has unmounted and restored focus
-    requestAnimationFrame(() => heading.current?.focus());
+    focusAfterDialogCloses(() => heading.current);
   };
 
   return (
@@ -101,7 +101,7 @@ export function ApiKeyList({ keys, refreshFailed, retry, newKeyId }: ApiKeyListP
           onRevoked={() => onRevoked(revoking.key)}
           onCancel={() => {
             setRevoking(null);
-            requestAnimationFrame(() => revoking.opener?.focus());
+            focusAfterDialogCloses(() => revoking.opener);
           }}
         />
       ) : null}

@@ -102,7 +102,6 @@ const UPLOAD_FIELDS: Record<string, { product: string; role: string; file: strin
 /** The multipart `product`, `role` and a sample file an upload under `scopeId` sends; undefined for a scope never offered. */
 export const uploadFields = (scopeId: string) => UPLOAD_FIELDS[scopeId];
 
-// Atlas names permissions `resource:action:qualifier`; the first two parts are the group a picker can select at once.
 const GROUP_LABELS: Record<string, string> = { "ipfs:upload": "Uploads" };
 
 /** The `resource:action` group of a scope id. */
