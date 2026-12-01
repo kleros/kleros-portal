@@ -1,6 +1,7 @@
 import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
 import { useAtlasProvider } from "@kleros/kleros-app";
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Kind, parse, type OperationDefinitionNode } from "graphql";
@@ -402,3 +403,105 @@ it("closes the create step when the session ends", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create an API key" })).toBeNull());
 });
 
+const OLD_KEY = {
+  id: 1,
+  keyPrefix: "sk_kleros_AbCdEf",
+  name: "Old key",
+  scopes: [SCOPE.id],
+  createdAt: SESSION_NOW.toISOString(),
+};
+
+it("reports a refused create at once, without waiting for the list reload", async () => {
+  let creates = 0;
+  serveAtlas({
+    createApiKey: () => {
+      creates++;
+      return refusal("InternalServerError", 500);
+    },
+    apiKeys: () => (creates > 0 ? (new Promise<Response>(() => {}) as unknown as Response) : undefined),
+  });
+  const user = userEvent.setup();
+  renderPage();
+  await fillForm(user, "Deploy key");
+
+  await submit(user);
+
+  expect(await screen.findByText(/could not confirm the key was created/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Create key" })).toBeEnabled();
+});
+
+it("keeps cached keys, marked out of date, when a refresh gets no answer", async () => {
+  let offline = false;
+  const { keys } = serveAtlas({
+    apiKeys: () => {
+      if (offline) throw new TypeError("Failed to fetch");
+      return undefined;
+    },
+  });
+  keys.push(OLD_KEY);
+  const { client } = renderPage();
+  expect(await screen.findByText("Old key")).toBeVisible();
+
+  offline = true;
+  await act(() => client.invalidateQueries({ queryKey: ["apiKeys"] }));
+
+  expect(await screen.findByText(/This list may be out of date/, {}, { timeout: 8000 })).toBeVisible();
+  expect(screen.getByText("Old key")).toBeVisible();
+}, 15_000);
+
+it("calls a create answered by a gateway 502 unconfirmed", async () => {
+  serveAtlas({ createApiKey: () => new Response("<html>Bad Gateway</html>", { status: 502 }) });
+  const user = userEvent.setup();
+  renderPage();
+  await fillForm(user, "Deploy key");
+
+  await submit(user);
+
+  expect(await screen.findByText(/could not confirm the key was created/)).toBeVisible();
+});
+
+it("sends a create while the browser reports offline, and says the outcome is unconfirmed", async () => {
+  serveAtlas({
+    createApiKey: () => {
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  const user = userEvent.setup();
+  renderPage();
+  await fillForm(user, "Deploy key");
+  onlineManager.setOnline(false);
+
+  try {
+    await submit(user);
+    expect(await screen.findByText(/could not confirm the key was created/)).toBeVisible();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
+
+it("calls a revoke without an answer unconfirmed", async () => {
+  const { keys } = serveAtlas({
+    revokeApiKey: () => {
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  keys.push(OLD_KEY);
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "Revoke Old key" }));
+
+  await user.click(screen.getByRole("button", { name: "Revoke key" }));
+
+  expect(await screen.findByText(/could not confirm the key was revoked/)).toBeVisible();
+});
+
+it("names the submit button Creating… while a create is pending", async () => {
+  serveAtlas({ createApiKey: () => new Promise<Response>(() => {}) as unknown as Response });
+  const user = userEvent.setup();
+  renderPage();
+  await fillForm(user, "Deploy key");
+
+  await submit(user);
+
+  expect(await screen.findByRole("button", { name: "Creating…" })).toBeDisabled();
+});

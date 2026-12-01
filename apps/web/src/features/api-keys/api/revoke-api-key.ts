@@ -36,8 +36,9 @@ export function useRevokeApiKey(onRevoked?: () => void) {
         throw error;
       }
     },
+    networkMode: "always",
     onSuccess: () => onRevoked?.(),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: apiKeysQueryKey(address) }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: apiKeysQueryKey(address) }),
   });
 
   return { ...mutation, problem: mutation.isError ? classifyApiKeyError(mutation.error) : null };

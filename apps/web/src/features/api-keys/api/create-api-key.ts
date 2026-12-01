@@ -52,9 +52,11 @@ export function useCreateApiKey(onCreated: (key: ApiKey, secret: string) => void
       onCreated(key, apiKey);
       return key;
     },
+    // "always": offline, the request still runs and fails, so the user sees why instead of a paused create
+    networkMode: "always",
     onSettled: () => {
       inFlight.current = false;
-      return queryClient.invalidateQueries({ queryKey: apiKeysQueryKey(address) });
+      void queryClient.invalidateQueries({ queryKey: apiKeysQueryKey(address) });
     },
   });
 

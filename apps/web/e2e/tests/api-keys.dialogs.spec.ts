@@ -2,7 +2,7 @@ import { SCOPES } from "@/features/api-keys/scopes";
 
 import { atlas } from "../fixtures/atlas";
 import { expect, test } from "../fixtures/test";
-import { createKey, fillCreateForm, createButton, secretIn, verifiedUser } from "../utils/api-keys";
+import { createButton, createKey, fillCreateForm, secretIn, verifiedUser } from "../utils/api-keys";
 
 const scope = SCOPES.find((entry) => entry.selfGrantable)!;
 
@@ -68,4 +68,20 @@ test("Revoke key stays red on hover", async ({ page, wallet }) => {
   await page.waitForTimeout(300);
 
   expect(await revoke.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(resting);
+});
+
+test("a second click where Create key was does not close the new secret", async ({ page, wallet }) => {
+  await verifiedUser(page, wallet);
+  await fillCreateForm(page, "Double click", [scope.label]);
+  const submit = createButton(page);
+  const box = (await submit.boundingBox())!;
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+
+  await page.mouse.click(point.x, point.y);
+  const dialog = page.getByRole("dialog", { name: "Your new API key" });
+  const secret = await secretIn(dialog);
+  await page.mouse.click(point.x, point.y);
+  await page.waitForTimeout(300);
+
+  await expect(dialog).toContainText(secret);
 });

@@ -185,7 +185,9 @@ function RevokeDialog({
         <p role="alert" className="text-klerosUIComponentsError text-sm">
           {revoke.problem === "session"
             ? "Your session ended. Sign in again; the key was not revoked."
-            : "The key was not revoked. Try again."}
+            : revoke.problem === "server" || revoke.problem === "offline"
+              ? "We could not confirm the key was revoked. If it is still listed, try again."
+              : "The key was not revoked. Try again."}
         </p>
       ) : null}
       <div className="flex flex-wrap justify-end gap-3">
@@ -193,7 +195,6 @@ function RevokeDialog({
         <Button
           small
           text={revoke.isPending ? "Revoking…" : "Revoke key"}
-          isLoading={revoke.isPending}
           isDisabled={revoke.isPending}
           className="bg-klerosUIComponentsError hover:bg-klerosUIComponentsError border-klerosUIComponentsError hover:opacity-90"
           onPress={() => revoke.mutate(apiKey.id)}

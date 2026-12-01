@@ -132,7 +132,6 @@ export function CreateApiKeyForm({ onCreated, onCancel, onPendingChange }: Creat
           type="submit"
           small
           text={create.isPending ? "Creating…" : "Create key"}
-          isLoading={create.isPending}
           isDisabled={create.isPending}
         />
       </div>

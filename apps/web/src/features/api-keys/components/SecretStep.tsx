@@ -144,7 +144,7 @@ export function SecretStep({ apiKey, secret, onClose }: SecretStepProps) {
         </div>
       </div>
 
-      <div className="border-klerosUIComponentsStroke flex justify-end border-t pt-4">
+      <div className="border-klerosUIComponentsStroke flex justify-start border-t pt-4">
         <Button small variant="secondary" text="Done" onPress={onClose} />
       </div>
     </div>
