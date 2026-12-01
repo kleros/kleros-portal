@@ -54,8 +54,8 @@ export function useCreateApiKey(onCreated: (key: ApiKey, secret: string) => void
     },
     onSettled: () => {
       inFlight.current = false;
+      return queryClient.invalidateQueries({ queryKey: apiKeysQueryKey(address) });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: apiKeysQueryKey(address) }),
   });
 
   const create = (input: CreateApiKeyInput) => {

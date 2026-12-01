@@ -36,6 +36,11 @@ export function useEmail() {
       queryClient.invalidateQueries({ queryKey: atlasQueryKeys.allApiKeys }),
     ]);
 
+  const forgetDeletedUser = () => {
+    queryClient.removeQueries({ queryKey: atlasQueryKeys.allApiKeys });
+    return queryClient.invalidateQueries({ queryKey: atlasQueryKeys.allSubscriptions });
+  };
+
   const add = useMutation({
     mutationFn: async (value: string) => orThrow(await atlas.addUser({ email: normaliseEmail(value) })),
     onSuccess: invalidateUserOwnedQueries,
@@ -55,7 +60,7 @@ export function useEmail() {
 
   const remove = useMutation({
     mutationFn: async () => orThrow(await atlas.deleteUser()),
-    onSuccess: invalidateUserOwnedQueries,
+    onSuccess: forgetDeletedUser,
   });
 
   return {

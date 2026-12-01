@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { Kind, parse, type OperationDefinitionNode } from "graphql";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { SCOPES, uploadFields } from "@/features/api-keys/scopes";
+import { SCOPES } from "@/features/api-keys/scopes";
 
 import { testAtlas } from "@/test/atlas";
 import { ADDRESS, SESSION_NOW, storeSession } from "@/test/jwt";
@@ -154,7 +154,7 @@ it("keeps the secret dialog open when the list refresh after a create fails, and
 
   const dialog = await screen.findByRole("dialog");
   expect(dialog).toHaveTextContent(SECRET);
-  expect(await screen.findByText(/This list may be out of date/, { ignore: false })).toBeInTheDocument();
+  expect(await screen.findByText(/This list may be out of date/)).toBeVisible();
   expect(screen.getByRole("dialog")).toHaveTextContent(SECRET);
 });
 
@@ -326,9 +326,9 @@ it("shows an upload command for the new key's product, reading the key from the 
 
   const command = within(await screen.findByRole("dialog")).getByRole("region", { name: "Upload command" });
 
-  const { product, role, file, type } = uploadFields(SCOPE.id)!;
-  expect(command).toHaveTextContent(`-F product=${product} -F role=${role}`);
-  expect(command).toHaveTextContent(`-F "file=@./${file};type=${type}"`);
+  expect(SCOPE.id).toBe("ipfs:upload:courtv1");
+  expect(command).toHaveTextContent("-F product=CourtV1 -F role=generic");
+  expect(command).toHaveTextContent('-F "file=@./document.pdf;type=application/pdf"');
   expect(command).toHaveTextContent("Bearer $KLEROS_API_KEY");
   expect(command).not.toHaveTextContent(SECRET);
 });
@@ -345,3 +345,60 @@ it("moves focus to the name and sends nothing when the name breaks Atlas's rule"
   expect(screen.getByRole("textbox", { name: /key name/i })).toHaveFocus();
   expect(calls).not.toContain("createApiKey");
 });
+
+it("shows Atlas's refusal instead of cached keys when a refresh is refused outright", async () => {
+  let refused = false;
+  const { keys } = serveAtlas({
+    apiKeys: () => (refused ? refusal("RegistrationRequiredError", 403) : undefined),
+  });
+  keys.push({
+    id: 1,
+    keyPrefix: "sk_kleros_AbCdEf",
+    name: "Old key",
+    scopes: [SCOPE.id],
+    createdAt: SESSION_NOW.toISOString(),
+  });
+  const { client } = renderPage();
+  expect(await screen.findByText("Old key")).toBeVisible();
+
+  refused = true;
+  await act(() => client.invalidateQueries({ queryKey: ["apiKeys"] }));
+
+  expect(await screen.findByText("Add an email first")).toBeVisible();
+  expect(screen.queryByText("Old key")).toBeNull();
+});
+
+it("says the create is unconfirmed and reloads the list when the request gets no answer", async () => {
+  const { calls } = serveAtlas({
+    createApiKey: () => {
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  const user = userEvent.setup();
+  renderPage();
+  await fillForm(user, "Deploy key");
+  const listLoadsBefore = calls.filter((field) => field === "apiKeys").length;
+
+  await submit(user);
+
+  expect(await screen.findByText(/could not confirm the key was created/)).toBeVisible();
+  await waitFor(() => expect(calls.filter((field) => field === "apiKeys").length).toBeGreaterThan(listLoadsBefore));
+});
+
+it("closes the create step when the session ends", async () => {
+  serveAtlas();
+  const user = userEvent.setup();
+  const view = renderPage();
+  await user.click(await screen.findByRole("button", { name: "Create key" }));
+  expect(screen.getByRole("dialog", { name: "Create an API key" })).toBeInTheDocument();
+
+  vi.mocked(useAtlasProvider).mockReturnValue({ ...testAtlas(), isVerified: false, userExists: true, user: VERIFIED });
+  view.rerender(
+    <AppRouterContext.Provider value={router}>
+      <ApiKeysPage />
+    </AppRouterContext.Provider>,
+  );
+
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create an API key" })).toBeNull());
+});
+

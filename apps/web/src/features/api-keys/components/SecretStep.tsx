@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@kleros/ui-components-library";
 
@@ -61,7 +61,6 @@ function CopyButton({ text, label, primary }: { text: string; label: string; pri
         small
         variant={primary ? undefined : "secondary"}
         text={state === "copied" ? "Copied" : label}
-        autoFocus={primary}
         onPress={() => void copy()}
       >
         <span className="flex items-center gap-2">
@@ -94,9 +93,15 @@ interface SecretStepProps {
 /** The body of the key dialog once Atlas has created a key: the secret, shown this once, and how to use it. */
 export function SecretStep({ apiKey, secret, onClose }: SecretStepProps) {
   const command = uploadCommand(apiKey);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    root.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    const dialog = root.current?.closest("[role=dialog]");
+    if (dialog) dialog.scrollTop = 0;
+  }, []);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={root} className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">Save your new API key</h2>
         <p className="text-klerosUIComponentsSecondaryText text-sm leading-5">

@@ -51,6 +51,15 @@ describe("classifyApiKeyError", () => {
     expect(classifyApiKeyError(error)).toBe("server");
   });
 
+  it("reads a non-GraphQL answer, such as a gateway 502, as a problem on Atlas's side", () => {
+    const error = new ClientError(
+      { status: 502, headers: new Headers(), body: "<html>Bad Gateway</html>" },
+      { query: "" },
+    );
+
+    expect(classifyApiKeyError(error)).toBe("server");
+  });
+
   it("reads a failure with no answer as offline, and retries it", () => {
     const error = new TypeError("Failed to fetch");
 

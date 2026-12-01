@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Button, TextField } from "@kleros/ui-components-library";
 
@@ -20,15 +20,18 @@ interface CreateApiKeyFormProps {
   /** Receives each created key with its secret, which Atlas returns only this once. */
   onCreated: (key: ApiKey, secret: string) => void;
   onCancel: () => void;
+  /** Told when a create starts and ends, so the dialog stays open while one is in flight. */
+  onPendingChange?: (pending: boolean) => void;
 }
 
 /** Name and scopes for a new key, as the body of the key dialog. */
-export function CreateApiKeyForm({ onCreated, onCancel }: CreateApiKeyFormProps) {
+export function CreateApiKeyForm({ onCreated, onCancel, onPendingChange }: CreateApiKeyFormProps) {
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<string[]>([]);
   const [noScope, setNoScope] = useState(false);
   const [badName, setBadName] = useState(false);
   const create = useCreateApiKey(onCreated);
+  useEffect(() => onPendingChange?.(create.isPending), [create.isPending, onPendingChange]);
   const counterId = useId();
   const nameErrorId = useId();
   const scopeErrorId = useId();
@@ -119,9 +122,7 @@ export function CreateApiKeyForm({ onCreated, onCancel }: CreateApiKeyFormProps)
         <p role="alert" className="text-klerosUIComponentsError text-sm">
           {create.problem === "session"
             ? "Your session ended. Sign in again; no key was created."
-            : create.problem === "server"
-              ? "Atlas could not create the key. Try again in a minute."
-              : "The key was not created. Check your connection and try again."}
+            : "We could not confirm the key was created. If a new key appears in your list, revoke it: its secret cannot be shown again."}
         </p>
       ) : null}
 

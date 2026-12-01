@@ -32,13 +32,17 @@ export const NAME_RULE = /^[\p{L}\p{N} ._-]*$/u;
 /** The API key fields and types this page sends; an Atlas without API keys refuses the document over one of them. */
 const API_KEY_SCHEMA = /"(apiKeys|createApiKey|revokeApiKey|CreateApiKeyInput)"/;
 
-const firstError = (error: unknown): AtlasError | undefined =>
-  (error as { response?: { errors?: AtlasError[] } } | null)?.response?.errors?.[0];
+type Answered = { response?: { status?: number; errors?: AtlasError[] } } | null;
+
+const firstError = (error: unknown): AtlasError | undefined => (error as Answered)?.response?.errors?.[0];
+
+/** graphql-request attaches the HTTP response to every failure that got one, GraphQL body or not. */
+const gotAnswer = (error: unknown) => typeof (error as Answered)?.response?.status === "number";
 
 /** Atlas answers create with a bare 400 for any input its validator refuses, name and scopes alike. */
 export function classifyApiKeyError(error: unknown): ApiKeyProblem {
   const first = firstError(error);
-  if (!first) return "offline";
+  if (!first) return gotAnswer(error) ? "server" : "offline";
   const code = first.extensions?.code;
   if (code && BY_CODE[code]) return BY_CODE[code];
   if (code === "GRAPHQL_VALIDATION_FAILED" && API_KEY_SCHEMA.test(first.message ?? "")) return "unsupported";

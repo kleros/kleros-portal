@@ -40,12 +40,15 @@ export const apiKeysQueryKey = atlasQueryKeys.apiKeys;
 /** A problem with loading the list; the list sends no input, so the input refusals never apply. */
 export type ListProblem = Exclude<ApiKeyProblem, "scope" | "invalid-input" | "gone">;
 
+const listProblem = (problem: ApiKeyProblem): ListProblem =>
+  problem === "scope" || problem === "invalid-input" || problem === "gone" ? "server" : problem;
+
 export type ApiKeysState =
   | { status: "loading" }
   | { status: "problem"; problem: ListProblem; reference?: string; retry: () => void }
   | { status: "ready"; keys: ApiKey[]; refreshFailed: boolean; retry: () => void };
 
-/** The signed-in user's active keys; a failed refresh keeps the keys already loaded. */
+/** The signed-in user's active keys; a refresh that fails on Atlas's side or the network keeps the keys already loaded. */
 export function useApiKeys(): ApiKeysState {
   const { address, token } = useAtlasSession();
   const query = useQuery({
@@ -57,15 +60,10 @@ export function useApiKeys(): ApiKeysState {
   const retry = () => void query.refetch();
 
   if (!token) return { status: "problem", problem: "session", retry };
-  if (query.data) return { status: "ready", keys: query.data, refreshFailed: query.isError, retry };
-  if (query.isError) {
-    const problem = classifyApiKeyError(query.error);
-    return {
-      status: "problem",
-      problem: problem === "scope" || problem === "invalid-input" || problem === "gone" ? "server" : problem,
-      reference: atlasErrorReference(query.error),
-      retry,
-    };
-  }
+  const problem = query.isError ? listProblem(classifyApiKeyError(query.error)) : null;
+  const transient = problem === "server" || problem === "offline";
+  if (query.data && (!problem || transient))
+    return { status: "ready", keys: query.data, refreshFailed: query.isError, retry };
+  if (problem) return { status: "problem", problem, reference: atlasErrorReference(query.error), retry };
   return { status: "loading" };
 }

@@ -58,6 +58,18 @@ describe("ScopePicker groups", () => {
     expect(latest).toContain("other:scope:x");
   });
 
+  it("clearing the group keeps scopes chosen in other groups", async () => {
+    const user = userEvent.setup();
+    let latest: string[] = [];
+    render(
+      <Picker initial={["other:scope:x", ...offered.map((scope) => scope.id)]} onValue={(next) => (latest = next)} />,
+    );
+
+    await user.click(screen.getByLabelText("All uploads"));
+
+    expect(latest).toEqual(["other:scope:x"]);
+  });
+
   it("hides and shows the group's scopes", async () => {
     const user = userEvent.setup();
     render(<Picker />);

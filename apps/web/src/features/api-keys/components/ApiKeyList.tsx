@@ -195,7 +195,7 @@ function RevokeDialog({
           text={revoke.isPending ? "Revoking…" : "Revoke key"}
           isLoading={revoke.isPending}
           isDisabled={revoke.isPending}
-          className="bg-klerosUIComponentsError border-klerosUIComponentsError"
+          className="bg-klerosUIComponentsError hover:bg-klerosUIComponentsError border-klerosUIComponentsError hover:opacity-90"
           onPress={() => revoke.mutate(apiKey.id)}
         />
       </div>
