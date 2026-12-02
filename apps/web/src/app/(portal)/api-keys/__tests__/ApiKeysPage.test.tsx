@@ -495,13 +495,103 @@ it("calls a revoke without an answer unconfirmed", async () => {
   expect(await screen.findByText(/could not confirm the key was revoked/)).toBeVisible();
 });
 
-it("names the submit button Creating… while a create is pending", async () => {
-  serveAtlas({ createApiKey: () => new Promise<Response>(() => {}) as unknown as Response });
+it("reports a refused revoke at once, without waiting for the list reload", async () => {
+  let revokes = 0;
+  const { keys } = serveAtlas({
+    revokeApiKey: () => {
+      revokes++;
+      return refusal("InternalServerError", 500);
+    },
+    apiKeys: () => (revokes > 0 ? (new Promise<Response>(() => {}) as unknown as Response) : undefined),
+  });
+  keys.push(OLD_KEY);
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "Revoke Old key" }));
+
+  await user.click(screen.getByRole("button", { name: "Revoke key" }));
+
+  expect(await screen.findByText(/could not confirm the key was revoked/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Revoke key" })).toBeEnabled();
+});
+
+it("sends a revoke while the browser reports offline, and says the outcome is unconfirmed", async () => {
+  const { keys } = serveAtlas({
+    revokeApiKey: () => {
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  keys.push(OLD_KEY);
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "Revoke Old key" }));
+  onlineManager.setOnline(false);
+
+  try {
+    await user.click(screen.getByRole("button", { name: "Revoke key" }));
+    expect(await screen.findByText(/could not confirm the key was revoked/)).toBeVisible();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
+
+it("sends a second create after the first is refused", async () => {
+  let creates = 0;
+  const { calls } = serveAtlas({
+    createApiKey: () => (++creates === 1 ? refusal("InternalServerError", 500) : undefined),
+  });
   const user = userEvent.setup();
   renderPage();
   await fillForm(user, "Deploy key");
+  await submit(user);
+  await screen.findByText(/could not confirm the key was created/);
 
   await submit(user);
 
-  expect(await screen.findByRole("button", { name: "Creating…" })).toBeDisabled();
+  expect(await screen.findByRole("dialog", { name: "Your new API key" })).toHaveTextContent(SECRET);
+  expect(calls.filter((field) => field === "createApiKey")).toHaveLength(2);
+});
+
+it("shows both secrets, one after the other, when a create lands while another secret is showing", async () => {
+  const FIRST = `sk_kleros_${"F1r".repeat(14)}x`;
+  let releaseFirst: (response: Response) => void = () => {};
+  let creates = 0;
+  serveAtlas({
+    createApiKey: () => {
+      if (++creates > 1) return undefined;
+      return new Promise<Response>((resolve) => (releaseFirst = resolve)) as unknown as Response;
+    },
+  });
+  const user = userEvent.setup();
+  const view = renderPage();
+  const rerenderWith = (isVerified: boolean) => {
+    vi.mocked(useAtlasProvider).mockReturnValue({ ...testAtlas(), isVerified, userExists: true, user: VERIFIED });
+    view.rerender(
+      <AppRouterContext.Provider value={router}>
+        <ApiKeysPage />
+      </AppRouterContext.Provider>,
+    );
+  };
+  await fillForm(user, "First key");
+  await submit(user);
+  rerenderWith(false);
+  rerenderWith(true);
+  await fillForm(user, "Second key");
+  await submit(user);
+  const dialog = await screen.findByRole("dialog", { name: "Your new API key" });
+  expect(dialog).toHaveTextContent(SECRET);
+
+  const row = {
+    id: 99,
+    keyPrefix: FIRST.slice(0, 16),
+    name: "First key",
+    scopes: [SCOPE.id],
+    createdAt: SESSION_NOW.toISOString(),
+  };
+  await act(async () => releaseFirst(Response.json({ data: { createApiKey: { ...row, apiKey: FIRST } } })));
+  expect(screen.getByRole("dialog", { name: "Your new API key" })).toHaveTextContent(SECRET);
+
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }));
+
+  expect(await screen.findByRole("dialog", { name: "Your new API key" })).toHaveTextContent(FIRST);
 });

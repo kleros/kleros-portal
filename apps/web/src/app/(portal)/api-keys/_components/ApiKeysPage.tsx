@@ -6,7 +6,7 @@ import { useAtlasProvider } from "@kleros/kleros-app";
 import { Button } from "@kleros/ui-components-library";
 import { Skeleton } from "@kleros/ui-components-library/kit";
 
-import { useApiKeys } from "@/features/api-keys/api/get-api-keys";
+import { useApiKeys, type ApiKey } from "@/features/api-keys/api/get-api-keys";
 import { ApiKeyDialog, type ApiKeyDialogState } from "@/features/api-keys/components/ApiKeyDialog";
 import { ApiKeyList, KEYS_HEADING_ID } from "@/features/api-keys/components/ApiKeyList";
 import { ApiKeyNotice } from "@/features/api-keys/components/ApiKeyNotice";
@@ -71,31 +71,42 @@ function ApiKeys({ onCreate, newKeyId }: ApiKeysProps) {
   );
 }
 
+type CreatedKey = { apiKey: ApiKey; secret: string };
+
 export default function ApiKeysPage() {
-  const [dialog, setDialog] = useState<ApiKeyDialogState>({ step: "closed" });
+  const [creating, setCreating] = useState(false);
+  const [unsaved, setUnsaved] = useState<CreatedKey[]>([]);
   const [newKeyId, setNewKeyId] = useState<number>();
   const { isVerified } = useAtlasProvider();
 
   useEffect(() => {
-    if (!isVerified) setDialog((current) => (current.step === "create" ? { step: "closed" } : current));
+    if (!isVerified) setCreating(false);
   }, [isVerified]);
 
+  const shown = unsaved[0];
+  const dialog: ApiKeyDialogState = shown
+    ? { step: "secret", ...shown }
+    : creating
+      ? { step: "create" }
+      : { step: "closed" };
+
   const close = () => {
-    const wasSecret = dialog.step === "secret";
-    setDialog({ step: "closed" });
-    if (wasSecret) focusAfterDialogCloses(() => document.getElementById(KEYS_HEADING_ID));
+    if (!shown) return setCreating(false);
+    setUnsaved((queue) => queue.slice(1));
+    if (unsaved.length === 1) focusAfterDialogCloses(() => document.getElementById(KEYS_HEADING_ID));
   };
 
   return (
     <>
       <SignInGate title="Your Kleros API keys">
-        <ApiKeys onCreate={() => setDialog({ step: "create" })} newKeyId={newKeyId} />
+        <ApiKeys onCreate={() => setCreating(true)} newKeyId={newKeyId} />
       </SignInGate>
       <ApiKeyDialog
         state={dialog}
         onCreated={(apiKey, secret) => {
           setNewKeyId(apiKey.id);
-          setDialog({ step: "secret", apiKey, secret });
+          setCreating(false);
+          setUnsaved((queue) => [...queue, { apiKey, secret }]);
         }}
         onClose={close}
       />

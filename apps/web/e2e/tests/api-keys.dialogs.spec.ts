@@ -85,3 +85,33 @@ test("a second click where Create key was does not close the new secret", async 
 
   await expect(dialog).toContainText(secret);
 });
+
+test("pending create and revoke buttons keep their names in the browser", async ({ page, wallet }) => {
+  await verifiedUser(page, wallet);
+  await createKey(page, "Named key", [scope.label]);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/graphql", async (route) => {
+    const body = route.request().postData() ?? "";
+    if (body.includes("createApiKey") || body.includes("revokeApiKey")) await held;
+    await route.continue();
+  });
+
+  await fillCreateForm(page, "Held key", [scope.label]);
+  await createButton(page).click();
+  await expect(page.getByRole("button", { name: "Creating…" })).toBeVisible();
+  release();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+
+  let releaseRevoke: () => void = () => {};
+  const heldRevoke = new Promise<void>((resolve) => (releaseRevoke = resolve));
+  await page.unroute("**/graphql");
+  await page.route("**/graphql", async (route) => {
+    if ((route.request().postData() ?? "").includes("revokeApiKey")) await heldRevoke;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Revoke Named key" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revoke key" }).click();
+  await expect(page.getByRole("button", { name: "Revoking…" })).toBeVisible();
+  releaseRevoke();
+});
