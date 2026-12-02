@@ -17,6 +17,8 @@ describe("classifyApiKeyError", () => {
     ["Scopes cannot be self-granted: x", "ScopeNotSelfGrantableError", 403, "scope"],
     ["Scopes not held by the account's roles: x", "ScopeAboveOwnerRolesError", 403, "scope"],
     ["Expired Token", "ExpiredTokenError", 401, "session"],
+    ["No token provided", "NoTokenProvidedError", 401, "session"],
+    ["Invalid token", "InvalidTokenError", 401, "session"],
     ["Bad Request Exception", "HttpClientError", 400, "invalid-input"],
     ["API key 1 not found", "ApiKeyNotFoundError", 403, "gone"],
     [
@@ -65,6 +67,8 @@ describe("classifyApiKeyError", () => {
 
     expect(classifyApiKeyError(error)).toBe("offline");
     expect(retryUnanswered(0, error)).toBe(true);
+    expect(retryUnanswered(1, error)).toBe(true);
+    expect(retryUnanswered(2, error)).toBe(false);
   });
 
   it("does not retry a refusal", () => {
