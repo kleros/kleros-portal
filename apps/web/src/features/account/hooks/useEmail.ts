@@ -30,12 +30,20 @@ export function useEmail() {
     return () => clearTimeout(timer);
   }, [until, tick]);
 
-  // a new or removed user starts from Atlas's defaults, so cached preferences are stale either way
-  const resetPreferences = () => queryClient.invalidateQueries({ queryKey: atlasQueryKeys.allSubscriptions });
+  const invalidateUserOwnedQueries = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: atlasQueryKeys.allSubscriptions }),
+      queryClient.invalidateQueries({ queryKey: atlasQueryKeys.allApiKeys }),
+    ]);
+
+  const forgetDeletedUser = () => {
+    queryClient.removeQueries({ queryKey: atlasQueryKeys.allApiKeys });
+    return queryClient.invalidateQueries({ queryKey: atlasQueryKeys.allSubscriptions });
+  };
 
   const add = useMutation({
     mutationFn: async (value: string) => orThrow(await atlas.addUser({ email: normaliseEmail(value) })),
-    onSuccess: resetPreferences,
+    onSuccess: invalidateUserOwnedQueries,
   });
 
   const change = useMutation({
@@ -52,7 +60,7 @@ export function useEmail() {
 
   const remove = useMutation({
     mutationFn: async () => orThrow(await atlas.deleteUser()),
-    onSuccess: resetPreferences,
+    onSuccess: forgetDeletedUser,
   });
 
   return {

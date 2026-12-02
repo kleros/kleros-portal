@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 
+import type { ApiKeyRow } from "./apiKeys";
 import { NotificationTopic, PRODUCT_TOPIC_DEFAULTS, SignupProduct } from "./registry";
 
 export type User = {
@@ -20,6 +21,8 @@ export const createStore = (emailCooldownSeconds = 0) => ({
   subscriptions: new Map<string, Subscription>(),
   confirmations: new Map<string, Confirmation>(),
   nonces: new Map<string, Set<string>>(),
+  apiKeys: new Map<number, ApiKeyRow>(),
+  nextApiKeyId: 1,
   faults: [] as Fault[],
   requests: [] as RequestEntry[],
   offsetSeconds: 0,
@@ -33,6 +36,8 @@ export const reset = (store: Store) => {
   store.subscriptions.clear();
   store.confirmations.clear();
   store.nonces.clear();
+  store.apiKeys.clear();
+  store.nextApiKeyId = 1;
   store.faults.length = 0;
   store.requests.length = 0;
   store.offsetSeconds = 0;
@@ -99,6 +104,9 @@ export const deleteUser = (store: Store, address: string) => {
   store.confirmations.delete(key);
   for (const [id, row] of store.subscriptions) {
     if (row.userAddress === key) store.subscriptions.delete(id);
+  }
+  for (const [id, row] of store.apiKeys) {
+    if (row.userAddress === key) store.apiKeys.delete(id);
   }
 };
 

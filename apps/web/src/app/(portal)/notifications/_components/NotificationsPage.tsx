@@ -14,7 +14,7 @@ function Notifications() {
   const product = useSearchParams()?.get("product") ?? undefined;
 
   return (
-    <SignInGate>
+    <SignInGate title="Your Kleros emails, in one place">
       <NotificationSettings
         requestedProduct={product}
         noUser={<AddEmail />}

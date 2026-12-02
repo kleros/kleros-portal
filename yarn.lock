@@ -2936,19 +2936,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@kleros/ui-components-library@npm:^3.10.0":
-  version: 3.10.0
-  resolution: "@kleros/ui-components-library@npm:3.10.0"
+"@kleros/ui-components-library@npm:3.11.0-beta.1":
+  version: 3.11.0-beta.1
+  resolution: "@kleros/ui-components-library@npm:3.11.0-beta.1"
   dependencies:
     "@cyntler/react-doc-viewer": "npm:^1.17.0"
     "@internationalized/date": "npm:^3.7.0"
     bignumber.js: "npm:^9.1.2"
     clsx: "npm:^2.1.1"
     lodash: "npm:^4.17.21"
-    react: "npm:^18.0.0"
     react-aria-components: "npm:^1.7.1"
-    react-dom: "npm:^18.0.0"
-    react-is: "npm:^18.0.0"
     react-markdown: "npm:^9.0.1"
     simplebar: "npm:^5.3.6"
     simplebar-react: "npm:^2.3.6"
@@ -2957,11 +2954,20 @@ __metadata:
     usehooks-ts: "npm:^2.9.1"
   peerDependencies:
     "@tailwindcss/postcss": ^4.0.11
+    eslint: ">=8.26"
+    eslint-plugin-better-tailwindcss: ">=4"
     react: ^18.0.0
     react-dom: ^18.0.0
     react-is: ^18.0.0
     tailwindcss: ^4.0.11
-  checksum: 10c0/e057decfec8c1ab915b2d179c90e3e3f9f94f79f8e00a1603def64a2b13e3eb90d7da85a616b29b686d2cab7bda697d3a51c8f33cc8bff77223db32be213568b
+  peerDependenciesMeta:
+    eslint:
+      optional: true
+    eslint-plugin-better-tailwindcss:
+      optional: true
+  bin:
+    kleros-ui: bin/kleros-ui.mjs
+  checksum: 10c0/d3d5140335016adca0d08253e184a6bf5caff613501c53ad1b110f35b8bd2c61df7667b5eda2cd3ad78484e6aa95b4bba4f23d89bf04b9ebe0604f69fc309ad6
   languageName: node
   linkType: hard
 
@@ -11937,7 +11943,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-dom@npm:^18.0.0, react-dom@npm:^18.3.1":
+"react-dom@npm:^18.3.1":
   version: 18.3.1
   resolution: "react-dom@npm:18.3.1"
   dependencies:
@@ -11960,13 +11966,6 @@ __metadata:
   version: 17.0.2
   resolution: "react-is@npm:17.0.2"
   checksum: 10c0/2bdb6b93fbb1820b024b496042cce405c57e2f85e777c9aabd55f9b26d145408f9f74f5934676ffdc46f3dcff656d78413a6e43968e7b3f92eea35b3052e9053
-  languageName: node
-  linkType: hard
-
-"react-is@npm:^18.0.0":
-  version: 18.3.1
-  resolution: "react-is@npm:18.3.1"
-  checksum: 10c0/f2f1e60010c683479e74c63f96b09fb41603527cd131a9959e2aee1e5a8b0caf270b365e5ca77d4a6b18aae659b60a86150bb3979073528877029b35aecd2072
   languageName: node
   linkType: hard
 
@@ -12031,7 +12030,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react@npm:^18.0.0, react@npm:^18.3.1":
+"react@npm:^18.3.1":
   version: 18.3.1
   resolution: "react@npm:18.3.1"
   dependencies:
@@ -14261,7 +14260,7 @@ __metadata:
     "@kleros-portal/prettier-config": "workspace:*"
     "@kleros-portal/typescript-config": "workspace:*"
     "@kleros/kleros-app": "npm:^3.1.0"
-    "@kleros/ui-components-library": "npm:^3.10.0"
+    "@kleros/ui-components-library": "npm:3.11.0-beta.1"
     "@next/env": "npm:14.2.35"
     "@playwright/test": "npm:^1.61.1"
     "@reown/appkit": "npm:^1.8.22"
