@@ -20,6 +20,8 @@ const WIDEST_NAME = "W".repeat(25);
 
 const grantable = GRANTABLE;
 
+const KEYS_CREATED_AT = new Date("2026-12-09T12:00:00Z");
+
 test.beforeEach(async () => {
   await atlas.reset();
 });
@@ -138,6 +140,7 @@ test.describe("@screenshot", () => {
         await page.setViewportSize(viewport);
         await page.emulateMedia({ colorScheme: theme });
         await verifiedUser(page, wallet);
+        await atlas.setClock(KEYS_CREATED_AT);
         // the wallet, the secret, its prefix and the created date differ on every run
         const volatile = [
           page.getByText(/0x[0-9a-fA-F]{4}/),
