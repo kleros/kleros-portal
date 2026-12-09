@@ -130,3 +130,12 @@ test("Implicit: the uploads group offers exactly the 8 self-grantable upload sco
   const selectAllBoxes = 1;
   await expect(uploadBoxes).toHaveCount(UPLOAD_LABELS.length + selectAllBoxes);
 });
+
+test("A3: the group heading is the action word, not pluralised", async ({ page, wallet }) => {
+  await openPicker(page, wallet);
+
+  await expect(page.getByText("Upload", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Uploads", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hide uploads" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "All uploads" })).toHaveCount(0);
+});

@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
 import { ScopePicker } from "../ScopePicker";
 
@@ -54,5 +55,23 @@ describe("ScopePicker, given a list", () => {
     render(<ScopePicker scopes={[]} value={[]} onChange={() => {}} />);
 
     expect(screen.queryAllByRole("checkbox")).toEqual([]);
+  });
+
+  it("adds a scope to the value when its box is ticked", async () => {
+    const onChange = vi.fn();
+    render(<ScopePicker scopes={releaseScopes} value={["archive:read:logs"]} onChange={onChange} />);
+
+    await userEvent.setup().click(screen.getByLabelText("Ship to testers"));
+
+    expect(onChange).toHaveBeenCalledWith(["archive:read:logs", "release:publish:alpha"]);
+  });
+
+  it("selects every scope of a group from its heading, and keeps the rest of the value", async () => {
+    const onChange = vi.fn();
+    render(<ScopePicker scopes={releaseScopes} value={["archive:read:logs"]} onChange={onChange} />);
+
+    await userEvent.setup().click(screen.getByLabelText("Publish"));
+
+    expect(onChange).toHaveBeenCalledWith(["archive:read:logs", "release:publish:alpha", "release:publish:beta"]);
   });
 });

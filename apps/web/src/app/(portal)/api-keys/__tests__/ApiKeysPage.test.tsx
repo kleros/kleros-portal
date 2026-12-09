@@ -314,6 +314,20 @@ it("offers Try again when the scope list fails, and enables Create key once it l
   expect(screen.queryByText(/Atlas could not answer/)).toBeNull();
 });
 
+it("offers a scope Atlas adds, and a created key's dialog shows no upload command", async () => {
+  const added = { scope: "disputes:create:newproduct", description: "Open disputes for a new product" };
+  serveAtlas({ selfGrantableScopes: () => Response.json({ data: { selfGrantableScopes: [...SCOPES, added] } }) });
+  const user = userEvent.setup();
+  renderPage();
+  await fillForm(user, "Deploy key", [added]);
+  await submit(user);
+
+  const dialog = await screen.findByRole("dialog");
+  expect(await within(dialog).findByText(SECRET)).toBeVisible();
+  expect(within(dialog).queryByRole("region", { name: "Upload command" })).toBeNull();
+  expect(dialog).not.toHaveTextContent(/curl/);
+});
+
 it("shows Atlas's reference for support when the list fails on Atlas's side", async () => {
   serveAtlas({
     apiKeys: () =>

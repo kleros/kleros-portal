@@ -34,4 +34,15 @@ describe("SecretStep", () => {
 
     expect(screen.getByText("Unnamed key")).toBeInTheDocument();
   });
+
+  it("shows the secret once, says it will not be shown again, and closes on Done", async () => {
+    const onClose = vi.fn();
+    render(<SecretStep apiKey={key()} secret={SECRET} onClose={onClose} />);
+
+    expect(screen.getAllByText(SECRET)).toHaveLength(1);
+    expect(screen.getByText(/won't see this key again/)).toBeInTheDocument();
+    expect(screen.getByText("Deploy server")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Done" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

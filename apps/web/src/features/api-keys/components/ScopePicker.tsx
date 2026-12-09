@@ -7,6 +7,7 @@ import { Checkbox } from "@kleros/ui-components-library";
 import { cn } from "@/utils/cn";
 
 import type { Scope } from "../api/get-scopes";
+import { groupScopes, headingOf } from "../utils/scopeGroups";
 
 // The library draws the unchecked box in the Stroke token, under WCAG 1.4.11's 3:1, and styles no focus.
 const BOX_CLASS = "[&:not([data-selected])>div]:border-klerosUIComponentsSecondaryText";
@@ -37,20 +38,9 @@ interface ScopePickerProps {
   errorId?: string;
 }
 
-const groupOf = (scope: string) => scope.split(":").slice(0, 2).join(":");
-
-const headingOf = (group: string) => {
-  const action = group.split(":").at(-1)!;
-  return action.charAt(0).toUpperCase() + action.slice(1);
-};
-
 /** Offers each of `scopes` as a checkbox, grouped by `resource:action`. */
 export function ScopePicker({ scopes, value, onChange, isDisabled, errorId }: ScopePickerProps) {
-  const groups = new Map<string, Scope[]>();
-  for (const scope of scopes) {
-    const group = groupOf(scope.scope);
-    groups.set(group, [...(groups.get(group) ?? []), scope]);
-  }
+  const groups = groupScopes(scopes);
 
   return (
     <fieldset aria-describedby={errorId} className="flex min-w-0 flex-col gap-3">
