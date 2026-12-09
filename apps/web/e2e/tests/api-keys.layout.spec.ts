@@ -158,6 +158,7 @@ test.describe("@screenshot", () => {
           grantable.map((scope) => scope.description),
         );
         await expect(page.getByRole("dialog")).toBeVisible();
+        await expect(page.getByText("Created Dec 9, 2026")).toBeVisible();
         await expect(page).toHaveScreenshot(`api-keys-secret-${theme}-${viewport.width}.png`, {
           animations: "disabled",
           mask: volatile,
