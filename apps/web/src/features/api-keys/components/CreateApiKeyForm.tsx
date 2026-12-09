@@ -8,7 +8,7 @@ import { ApiKeyNotice } from "./ApiKeyNotice";
 import { ScopePicker } from "./ScopePicker";
 import { useCreateApiKey } from "../api/create-api-key";
 import type { ApiKey } from "../api/get-api-keys";
-import { SCOPES } from "../scopes";
+import { useSelfGrantableScopes } from "../api/get-scopes";
 import { NAME_RULE } from "../utils/errors";
 
 /** Atlas's limit on a key's name. */
@@ -31,6 +31,7 @@ export function CreateApiKeyForm({ onCreated, onCancel, onPendingChange }: Creat
   const [noScope, setNoScope] = useState(false);
   const [badName, setBadName] = useState(false);
   const create = useCreateApiKey(onCreated);
+  const offered = useSelfGrantableScopes().data;
   useEffect(() => onPendingChange?.(create.isPending), [create.isPending, onPendingChange]);
   const counterId = useId();
   const nameErrorId = useId();
@@ -100,7 +101,7 @@ export function CreateApiKeyForm({ onCreated, onCancel, onPendingChange }: Creat
 
       <div className="flex flex-col gap-2">
         <ScopePicker
-          scopes={SCOPES}
+          scopes={offered ?? []}
           value={scopes}
           onChange={(next) => {
             setScopes(next);

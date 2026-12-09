@@ -27,21 +27,11 @@ describe("SecretStep", () => {
     expect(writeText).toHaveBeenCalledWith(SECRET);
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
     expect(screen.getByText("Copy key: copied")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy command" })).toBeInTheDocument();
   });
 
   it("labels a key with an empty name as Unnamed key", () => {
     render(<SecretStep apiKey={key({ name: "" })} secret={SECRET} onClose={() => {}} />);
 
     expect(screen.getByText("Unnamed key")).toBeInTheDocument();
-  });
-
-  it("writes placeholders into the command when no scope has upload fields", () => {
-    render(<SecretStep apiKey={key({ scopes: ["release:publish:alpha"] })} secret={SECRET} onClose={() => {}} />);
-
-    const command = screen.getByRole("region", { name: "Upload command" }).textContent ?? "";
-    expect(command).toContain("-F product=<product> -F role=<role>");
-    expect(command).toContain('-F "file=@./<file>;type=<type>"');
-    expect(command).not.toContain(SECRET);
   });
 });

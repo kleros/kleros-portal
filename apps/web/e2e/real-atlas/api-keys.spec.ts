@@ -1,9 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { SCOPES } from "@/features/api-keys/scopes";
-
 import { WalletFixture } from "../fixtures/wallet";
 import { createKey, rowWith } from "../utils/api-keys";
+import { GRANTABLE } from "../utils/scopes";
 
 /** Atlas's docker compose `sendgrid` service, which keeps every email Atlas sends. */
 const SENDGRID_MOCK = process.env.REAL_SENDGRID_MOCK ?? "http://localhost:7363";
@@ -63,10 +62,10 @@ test("A1/A3: a key created on the page uploads until it is revoked there, then A
   page,
 }) => {
   const wallet = new WalletFixture(page);
-  const courtV2 = SCOPES.find((scope) => scope.id === "ipfs:upload:courtv2")!;
+  const courtV2 = GRANTABLE.find((entry) => entry.scope === "ipfs:upload:courtv2")!;
   await verifiedUser(page, wallet);
 
-  const { secret, prefix } = await createKey(page, "Real Atlas key", [courtV2.label]);
+  const { secret, prefix } = await createKey(page, "Real Atlas key", [courtV2.description]);
 
   const row = rowWith(page, ["Real Atlas key", prefix]);
   await expect(row).toBeVisible();

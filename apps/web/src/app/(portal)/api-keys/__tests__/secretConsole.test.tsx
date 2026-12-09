@@ -6,11 +6,10 @@ import userEvent from "@testing-library/user-event";
 import { Kind, parse, type OperationDefinitionNode } from "graphql";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { SCOPES } from "@/features/api-keys/scopes";
-
 import { testAtlas } from "@/test/atlas";
 import { ADDRESS, SESSION_NOW, storeSession } from "@/test/jwt";
 import { renderWithQuery } from "@/test/render";
+import { SCOPES } from "@/test/scopes";
 
 import ApiKeysPage from "../page";
 
@@ -47,6 +46,7 @@ function serveAtlas() {
       );
       const root = operation?.selectionSet.selections[0];
       const field = root?.kind === Kind.FIELD ? root.name.value : undefined;
+      if (field === "selfGrantableScopes") return Response.json({ data: { selfGrantableScopes: SCOPES } });
       if (field === "apiKeys") return Response.json({ data: { apiKeys: keys } });
       if (field === "user")
         return Response.json({
@@ -135,7 +135,7 @@ it("T3/A6: passes the secret to no console method while creating a key and closi
     vi.spyOn(console as unknown as Record<string, (...args: unknown[]) => void>, method).mockImplementation(() => {}),
   );
   const user = userEvent.setup();
-  const scope = SCOPES.find((entry) => entry.selfGrantable)!;
+  const scope = SCOPES[0]!;
   renderWithQuery(
     <AppRouterContext.Provider value={router}>
       <ApiKeysPage />
@@ -143,11 +143,11 @@ it("T3/A6: passes the secret to no console method while creating a key and closi
   );
 
   if (!screen.queryByLabelText(/name/i)) {
-    const openers = await screen.findAllByRole("button", { name: /create|new/i });
-    await user.click(openers.find((button) => !button.hasAttribute("disabled"))!);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Create key" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Create key" }));
   }
   await user.type(await screen.findByLabelText(/name/i), "Deploy key");
-  await user.click(screen.getAllByLabelText(new RegExp(scope.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))[0]!);
+  await user.click(screen.getAllByLabelText(new RegExp(scope.description.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))[0]!);
   await user.click(screen.getAllByRole("button", { name: /create/i }).at(-1)!);
   await waitFor(() => expect(screenText()).toContain(SECRET));
   const dialog = screen.getAllByRole("dialog").at(-1)!;

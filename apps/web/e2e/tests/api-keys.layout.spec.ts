@@ -1,11 +1,10 @@
 import type { Page } from "@playwright/test";
 
-import { SCOPES } from "@/features/api-keys/scopes";
-
 import { atlas } from "../fixtures/atlas";
 import { expect, test } from "../fixtures/test";
 import { expectAccessible } from "../utils/a11y";
 import { closeSecretDialog, createKey, DATE_SHOWN, submitKey, verifiedUser } from "../utils/api-keys";
+import { GRANTABLE } from "../utils/scopes";
 
 // A7: the v1 layout matrix (e2e/tests/layout.spec.ts) run against the real /api-keys page and mock-atlas.
 const VIEWPORTS = [
@@ -19,7 +18,7 @@ const THEMES = ["light", "dark"] as const;
 /** The widest name Atlas accepts: 25 characters with no break opportunity. */
 const WIDEST_NAME = "W".repeat(25);
 
-const grantable = SCOPES.filter((scope) => scope.selfGrantable);
+const grantable = GRANTABLE;
 
 test.beforeEach(async () => {
   await atlas.reset();
@@ -119,13 +118,13 @@ for (const theme of THEMES) {
     await submitKey(
       page,
       WIDEST_NAME,
-      grantable.map((scope) => scope.label),
+      grantable.map((scope) => scope.description),
     );
     await expect(page.getByRole("dialog")).toBeVisible();
     await expectLayoutHolds(page, "secret dialog", theme);
     await closeSecretDialog(page);
 
-    await createKey(page, "Second key", [grantable[0]!.label]);
+    await createKey(page, "Second key", [grantable[0]!.description]);
     await expect(page.locator("main")).toContainText(WIDEST_NAME);
     await expectLayoutHolds(page, "two keys, one with the widest name and every scope", theme);
   });
@@ -156,7 +155,7 @@ test.describe("@screenshot", () => {
         await submitKey(
           page,
           WIDEST_NAME,
-          grantable.map((scope) => scope.label),
+          grantable.map((scope) => scope.description),
         );
         await expect(page.getByRole("dialog")).toBeVisible();
         await expect(page).toHaveScreenshot(`api-keys-secret-${theme}-${viewport.width}.png`, {

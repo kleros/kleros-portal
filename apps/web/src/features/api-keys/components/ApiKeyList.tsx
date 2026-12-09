@@ -10,7 +10,6 @@ import { cn } from "@/utils/cn";
 
 import type { ApiKey } from "../api/get-api-keys";
 import { useRevokeApiKey } from "../api/revoke-api-key";
-import { scopeLabel } from "../scopes";
 import { focusAfterDialogCloses } from "../utils/focus";
 import { formatCreatedAt } from "../utils/format";
 
@@ -131,7 +130,7 @@ function ApiKeyRow({ apiKey, isNew, onRevoke }: { apiKey: ApiKey; isNew: boolean
             key={scope}
             className="bg-klerosUIComponentsLightBackground border-klerosUIComponentsStroke rounded-full border px-2.5 py-0.5 text-xs break-words"
           >
-            {scopeLabel(scope)}
+            {scope}
           </li>
         ))}
       </ul>

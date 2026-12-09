@@ -1,7 +1,5 @@
 import type { Page } from "@playwright/test";
 
-import { SCOPES } from "@/features/api-keys/scopes";
-
 import { atlas } from "../fixtures/atlas";
 import { expect, test } from "../fixtures/test";
 import {
@@ -30,6 +28,7 @@ import {
   verifiedUser,
   verifyStep,
 } from "../utils/api-keys";
+import { GRANTABLE } from "../utils/scopes";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -37,7 +36,7 @@ test.beforeEach(async () => {
   await atlas.reset();
 });
 
-const grantable = SCOPES.filter((scope) => scope.selfGrantable);
+const grantable = GRANTABLE;
 
 // What each refusal's message is about, loosely; each test also checks the others' are absent.
 const SCOPE_TOPIC = /scope|permission/i;
@@ -46,8 +45,8 @@ const NAME_TOPIC = /\bname\b/i;
 const NAME_RULE = /letter|character|digit|symbol|allowed|invalid|only/i;
 const UNSUPPORTED =
   /not (yet )?(available|supported|ready|enabled)|coming soon|unavailable|isn.?t (available|ready)|not .*yet/i;
-const scopeShown = (scope: (typeof SCOPES)[number]) =>
-  new RegExp(`${escapeRegExp(scope.label)}|${escapeRegExp(scope.id)}`);
+const scopeShown = (scope: (typeof GRANTABLE)[number]) =>
+  new RegExp(`${escapeRegExp(scope.description)}|${escapeRegExp(scope.scope)}`);
 
 /**
  * Every string held by the running page's TanStack Query caches, queries and mutations alike (keys, state, data and
@@ -100,7 +99,7 @@ test("A1: a verified user creates a key and sees its secret once, with a copy bu
 }) => {
   await verifiedUser(page, wallet);
 
-  await submitKey(page, "Deploy key_1.0-b", [grantable[0]!.label]);
+  await submitKey(page, "Deploy key_1.0-b", [grantable[0]!.description]);
 
   const dialog = page.getByRole("dialog");
   const secret = await secretIn(dialog);
@@ -117,7 +116,7 @@ test("A1: a verified user creates a key and sees its secret once, with a copy bu
 test("A1: after the dialog closes, the new key is listed by name and prefix", async ({ page, wallet }) => {
   await verifiedUser(page, wallet);
 
-  const { prefix } = await createKey(page, "Deploy key_1.0-b", [grantable[0]!.label]);
+  const { prefix } = await createKey(page, "Deploy key_1.0-b", [grantable[0]!.description]);
 
   await expect(rowWith(page, ["Deploy key_1.0-b", prefix])).toBeVisible();
 });
@@ -129,9 +128,9 @@ test("A2: two keys with different scopes both appear, each with its name, prefix
   await verifiedUser(page, wallet);
   const [first, second, third] = grantable;
 
-  const alpha = await createKey(page, "Alpha uploads", [first!.label]);
+  const alpha = await createKey(page, "Alpha uploads", [first!.description]);
   await expect(rowWith(page, ["Alpha uploads", alpha.prefix])).toBeVisible();
-  const beta = await createKey(page, "Beta uploads", [second!.label, third!.label]);
+  const beta = await createKey(page, "Beta uploads", [second!.description, third!.description]);
 
   for (const view of ["after create", "after reload"]) {
     if (view === "after reload") await wallet.revisit("/api-keys");
@@ -148,8 +147,8 @@ test("A2: two keys with different scopes both appear, each with its name, prefix
 
 test("A3: revoke asks for confirmation, then removes only that key's row", async ({ page, wallet }) => {
   await verifiedUser(page, wallet);
-  const kept = await createKey(page, "Kept key", [grantable[0]!.label]);
-  const revoked = await createKey(page, "Revoked key", [grantable[0]!.label]);
+  const kept = await createKey(page, "Kept key", [grantable[0]!.description]);
+  const revoked = await createKey(page, "Revoked key", [grantable[0]!.description]);
   const row = rowWith(page, ["Revoked key", revoked.prefix], [kept.prefix]);
 
   await row
@@ -194,7 +193,7 @@ test("A5: an unconfirmed email is told to confirm it, with a link to the email f
   // isEditable and isEnabled wait for an element, so each is asked only of one already on screen
   if ((await nameField(page).isVisible()) && (await nameField(page).isEditable())) {
     await nameField(page).fill("Deploy key");
-    await pickScope(page, grantable[0]!.label);
+    await pickScope(page, grantable[0]!.description);
     if ((await createButton(page).isVisible()) && (await createButton(page).isEnabled()))
       await createButton(page).click();
   }
@@ -206,14 +205,14 @@ test("A5: an unconfirmed email is told to confirm it, with a link to the email f
 
 test("A5: a scope Atlas will not let the user grant gets its own message", async ({ page, wallet }) => {
   await verifiedUser(page, wallet);
-  const picked = SCOPES.find((scope) => scope.id === "ipfs:upload:courtv2")!;
+  const picked = GRANTABLE.find((entry) => entry.scope === "ipfs:upload:courtv2")!;
   // The picker never offers a scope Atlas refuses, so the request is edited on its way to mock-atlas.
   await page.route("**/graphql", async (route) => {
     const body = route.request().postData() ?? "";
     if (!body.includes("createApiKey")) return route.continue();
-    await route.continue({ postData: body.replaceAll(picked.id, "ipfs:upload:pohv2") });
+    await route.continue({ postData: body.replaceAll(picked.scope, "ipfs:upload:pohv2") });
   });
-  await fillCreateForm(page, "Deploy key", [picked.label]);
+  await fillCreateForm(page, "Deploy key", [picked.description]);
   const before = await page.evaluate(() => document.body.innerText);
 
   await createButton(page).click();
@@ -233,7 +232,7 @@ test("A5: a name Atlas refuses shows its message inline, and the nearest valid n
   wallet,
 }) => {
   await verifiedUser(page, wallet);
-  await fillCreateForm(page, "Deploy key!", [grantable[0]!.label]);
+  await fillCreateForm(page, "Deploy key!", [grantable[0]!.description]);
   const before = await page.evaluate(() => document.body.innerText);
 
   await createButton(page).click();
@@ -258,7 +257,7 @@ test("A5/D4: the name field holds 25 characters, and a 25-character name is crea
   await nameField(page).fill("N".repeat(26));
 
   await expect(nameField(page)).toHaveValue("N".repeat(25));
-  const { prefix } = await createKey(page, "N".repeat(25), [grantable[0]!.label]);
+  const { prefix } = await createKey(page, "N".repeat(25), [grantable[0]!.description]);
   await expect(rowWith(page, ["N".repeat(25), prefix])).toBeVisible();
 });
 
@@ -303,7 +302,7 @@ test("A6/T1: no write to localStorage or sessionStorage ever holds the secret, o
   const storageWrites = await recordStorageWrites(page);
   await verifiedUser(page, wallet);
 
-  await submitKey(page, "Deploy key", [grantable[0]!.label]);
+  await submitKey(page, "Deploy key", [grantable[0]!.description]);
 
   const secret = await secretIn(page.getByRole("dialog"));
   const whileOpen = await storageWrites();
@@ -322,7 +321,7 @@ test("A6/T1: no write to localStorage or sessionStorage ever holds the secret, o
 test("A6/T2: once the dialog closes, no cached query or mutation holds the secret", async ({ page, wallet }) => {
   await verifiedUser(page, wallet);
 
-  const { secret } = await createKey(page, "Deploy key", [grantable[0]!.label]);
+  const { secret } = await createKey(page, "Deploy key", [grantable[0]!.description]);
 
   await expect.poll(() => cachedStrings(page), { message: "the page's QueryClient" }).not.toBeNull();
   await expect.poll(async () => (await cachedStrings(page))?.text.includes(secret)).toBe(false);

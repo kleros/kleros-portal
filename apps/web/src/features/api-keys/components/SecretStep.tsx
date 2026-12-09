@@ -9,26 +9,7 @@ import CopyIcon from "@/assets/svgs/copy.svg";
 
 import { cn } from "@/utils/cn";
 
-import { env } from "@/config/env";
-
 import type { ApiKey } from "../api/get-api-keys";
-import { uploadFields } from "../scopes";
-
-/** A working upload under the key's first scope, reading the key from an environment variable. */
-function uploadCommand(apiKey: ApiKey) {
-  const fields = apiKey.scopes.map(uploadFields).find(Boolean) ?? {
-    product: "<product>",
-    role: "<role>",
-    file: "<file>",
-    type: "<type>",
-  };
-  return [
-    `curl -X POST ${env.ATLAS_URI.replace(/\/$/, "")}/ipfs/file \\`,
-    `  -H "Authorization: Bearer $KLEROS_API_KEY" \\`,
-    `  -F "file=@./${fields.file};type=${fields.type}" -F name=${fields.file} \\`,
-    `  -F product=${fields.product} -F role=${fields.role}`,
-  ].join("\n");
-}
 
 type CopyState = "idle" | "copied" | "failed";
 
@@ -53,16 +34,11 @@ function useCopy(text: string) {
   return { state, copy };
 }
 
-function CopyButton({ text, label, primary }: { text: string; label: string; primary?: boolean }) {
+function CopyButton({ text, label }: { text: string; label: string }) {
   const { state, copy } = useCopy(text);
   return (
     <>
-      <Button
-        small
-        variant={primary ? undefined : "secondary"}
-        text={state === "copied" ? "Copied" : label}
-        onPress={() => void copy()}
-      >
+      <Button small text={state === "copied" ? "Copied" : label} onPress={() => void copy()}>
         <span className="flex items-center gap-2">
           {state === "copied" ? (
             <CheckIcon aria-hidden className="size-4 motion-safe:animate-pop-in" />
@@ -90,9 +66,8 @@ interface SecretStepProps {
   onClose: () => void;
 }
 
-/** The body of the key dialog once Atlas has created a key: the secret, shown this once, and how to use it. */
+/** The body of the key dialog once Atlas has created a key: the secret, shown this once. */
 export function SecretStep({ apiKey, secret, onClose }: SecretStepProps) {
-  const command = uploadCommand(apiKey);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
@@ -121,26 +96,7 @@ export function SecretStep({ apiKey, secret, onClose }: SecretStepProps) {
           {secret}
         </code>
         <div className="flex flex-wrap justify-end gap-3">
-          <CopyButton text={secret} label="Copy key" primary />
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <p className="text-klerosUIComponentsSecondaryText text-xs font-semibold">Use it</p>
-        <p className="text-klerosUIComponentsSecondaryText text-sm leading-5">
-          Send it in the <code className="font-mono text-xs">Authorization: Bearer</code> header when you upload to
-          Atlas&apos;s <code className="font-mono text-xs">/ipfs/file</code>:
-        </p>
-        <pre
-          tabIndex={0}
-          role="region"
-          aria-label="Upload command"
-          className="border-klerosUIComponentsStroke bg-klerosUIComponentsLightBackground rounded-base overflow-x-auto border p-3 font-mono text-xs leading-5 focus-visible:outline-klerosUIComponentsPrimaryBlue focus-visible:outline-2"
-        >
-          {command}
-        </pre>
-        <div className="flex flex-wrap justify-end gap-3">
-          <CopyButton text={command} label="Copy command" />
+          <CopyButton text={secret} label="Copy key" />
         </div>
       </div>
 

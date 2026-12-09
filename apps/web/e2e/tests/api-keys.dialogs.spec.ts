@@ -1,10 +1,9 @@
-import { SCOPES } from "@/features/api-keys/scopes";
-
 import { atlas } from "../fixtures/atlas";
 import { expect, test } from "../fixtures/test";
 import { createButton, createKey, fillCreateForm, secretIn, verifiedUser } from "../utils/api-keys";
+import { GRANTABLE } from "../utils/scopes";
 
-const scope = SCOPES.find((entry) => entry.selfGrantable)!;
+const scope = GRANTABLE[0]!;
 
 test.beforeEach(async () => {
   await atlas.reset();
@@ -18,7 +17,7 @@ test("a pending create survives Escape and a click outside, then shows its secre
     if ((route.request().postData() ?? "").includes("createApiKey")) await held;
     await route.continue();
   });
-  await fillCreateForm(page, "Held key", [scope.label]);
+  await fillCreateForm(page, "Held key", [scope.description]);
   await createButton(page).click();
   await page.waitForTimeout(300);
 
@@ -33,7 +32,7 @@ test("a pending create survives Escape and a click outside, then shows its secre
 
 test("the secret step ignores a click outside", async ({ page, wallet }) => {
   await verifiedUser(page, wallet);
-  await fillCreateForm(page, "Kept key", [scope.label]);
+  await fillCreateForm(page, "Kept key", [scope.description]);
   await createButton(page).click();
   const dialog = page.getByRole("dialog", { name: "Your new API key" });
   const secret = await secretIn(dialog);
@@ -47,7 +46,7 @@ test("the secret step ignores a click outside", async ({ page, wallet }) => {
 test("on a short screen the secret step opens with the secret in view", async ({ page, wallet }) => {
   await page.setViewportSize({ width: 390, height: 520 });
   await verifiedUser(page, wallet);
-  await fillCreateForm(page, "Short screen", [scope.label]);
+  await fillCreateForm(page, "Short screen", [scope.description]);
   await createButton(page).click();
   const dialog = page.getByRole("dialog", { name: "Your new API key" });
   const secret = await secretIn(dialog);
@@ -59,7 +58,7 @@ test("on a short screen the secret step opens with the secret in view", async ({
 
 test("Revoke key stays red on hover", async ({ page, wallet }) => {
   await verifiedUser(page, wallet);
-  await createKey(page, "Hover key", [scope.label]);
+  await createKey(page, "Hover key", [scope.description]);
   await page.getByRole("button", { name: "Revoke Hover key" }).click();
   const revoke = page.getByRole("dialog").getByRole("button", { name: "Revoke key" });
   const resting = await revoke.evaluate((element) => getComputedStyle(element).backgroundColor);
@@ -72,7 +71,7 @@ test("Revoke key stays red on hover", async ({ page, wallet }) => {
 
 test("a second click where Create key was does not close the new secret", async ({ page, wallet }) => {
   await verifiedUser(page, wallet);
-  await fillCreateForm(page, "Double click", [scope.label]);
+  await fillCreateForm(page, "Double click", [scope.description]);
   const submit = createButton(page);
   const box = (await submit.boundingBox())!;
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -88,7 +87,7 @@ test("a second click where Create key was does not close the new secret", async 
 
 test("pending create and revoke buttons keep their names in the browser", async ({ page, wallet }) => {
   await verifiedUser(page, wallet);
-  await createKey(page, "Named key", [scope.label]);
+  await createKey(page, "Named key", [scope.description]);
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
   await page.route("**/graphql", async (route) => {
@@ -97,7 +96,7 @@ test("pending create and revoke buttons keep their names in the browser", async 
     await route.continue();
   });
 
-  await fillCreateForm(page, "Held key", [scope.label]);
+  await fillCreateForm(page, "Held key", [scope.description]);
   await createButton(page).click();
   await expect(page.getByRole("button", { name: "Creating…" })).toBeVisible();
   release();

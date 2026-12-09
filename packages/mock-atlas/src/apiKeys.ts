@@ -1,22 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 
+import { SCOPE_CATALOG } from "./catalog";
 import { GraphqlError } from "./graphql";
 import { now, type Store, type User } from "./store";
 
-// Mirrors Atlas packages/auth/src/permissions/catalog.ts at d7cbe633: permission → selfGrantable.
-export const PERMISSIONS: Readonly<Record<string, boolean>> = {
-  "ipfs:upload:courtv1": true,
-  "ipfs:upload:courtv2": true,
-  "ipfs:upload:foresight": true,
-  "ipfs:upload:pohv2": false,
-  "ipfs:upload:curate": true,
-  "ipfs:upload:escrow": true,
-  "ipfs:upload:governor": true,
-  "ipfs:upload:reality": true,
-  "ipfs:upload:tokenlist": true,
-  "ipfs:upload:test": false,
-  "throttle:bypass:ipfs": false,
-};
+const PERMISSIONS: Readonly<Record<string, boolean>> = Object.fromEntries(
+  SCOPE_CATALOG.map((entry) => [entry.scope, entry.selfGrantable]),
+);
 
 export type ApiKeyRow = {
   id: number;

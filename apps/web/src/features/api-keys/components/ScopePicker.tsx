@@ -6,7 +6,7 @@ import { Checkbox } from "@kleros/ui-components-library";
 
 import { cn } from "@/utils/cn";
 
-import { scopeGroup, scopeGroupLabel, type Scope } from "../scopes";
+import type { Scope } from "../api/get-scopes";
 
 // The library draws the unchecked box in the Stroke token, under WCAG 1.4.11's 3:1, and styles no focus.
 const BOX_CLASS = "[&:not([data-selected])>div]:border-klerosUIComponentsSecondaryText";
@@ -37,11 +37,18 @@ interface ScopePickerProps {
   errorId?: string;
 }
 
-/** Offers each self-grantable scope of `scopes` as a checkbox, grouped by `resource:action`; the rest are left out. */
+const groupOf = (scope: string) => scope.split(":").slice(0, 2).join(":");
+
+const headingOf = (group: string) => {
+  const action = group.split(":").at(-1)!;
+  return action.charAt(0).toUpperCase() + action.slice(1);
+};
+
+/** Offers each of `scopes` as a checkbox, grouped by `resource:action`. */
 export function ScopePicker({ scopes, value, onChange, isDisabled, errorId }: ScopePickerProps) {
   const groups = new Map<string, Scope[]>();
-  for (const scope of scopes.filter((entry) => entry.selfGrantable)) {
-    const group = scopeGroup(scope.id);
+  for (const scope of scopes) {
+    const group = groupOf(scope.scope);
     groups.set(group, [...(groups.get(group) ?? []), scope]);
   }
 
@@ -53,7 +60,7 @@ export function ScopePicker({ scopes, value, onChange, isDisabled, errorId }: Sc
       {[...groups].map(([group, members]) => (
         <ScopeGroup
           key={group}
-          label={scopeGroupLabel(group)}
+          label={headingOf(group)}
           scopes={members}
           value={value}
           onChange={onChange}
@@ -73,7 +80,7 @@ interface ScopeGroupProps extends Omit<ScopePickerProps, "scopes" | "errorId"> {
 function ScopeGroup({ label, scopes, value, onChange, isDisabled }: ScopeGroupProps) {
   const [open, setOpen] = useState(true);
   const listId = useId();
-  const ids = scopes.map((scope) => scope.id);
+  const ids = scopes.map((scope) => scope.scope);
   const picked = ids.filter((id) => value.includes(id)).length;
   const toggle = (id: string, selected: boolean) =>
     onChange(selected ? [...value, id] : value.filter((entry) => entry !== id));
@@ -85,7 +92,7 @@ function ScopeGroup({ label, scopes, value, onChange, isDisabled }: ScopeGroupPr
           <Checkbox
             small
             className={cn("text-sm font-semibold", BOX_CLASS, FOCUS_RING)}
-            label={`All ${label.toLowerCase()}`}
+            label={label}
             isSelected={picked === ids.length}
             isIndeterminate={picked > 0 && picked < ids.length}
             isDisabled={isDisabled}
@@ -115,14 +122,14 @@ function ScopeGroup({ label, scopes, value, onChange, isDisabled }: ScopeGroupPr
         className="border-klerosUIComponentsStroke grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 border-t p-3"
       >
         {scopes.map((scope) => (
-          <li key={scope.id} className={CARD_CLASS}>
+          <li key={scope.scope} className={CARD_CLASS}>
             <Checkbox
               small
               className={CHECKBOX_CLASS}
-              label={scope.label}
-              isSelected={value.includes(scope.id)}
+              label={scope.description || scope.scope}
+              isSelected={value.includes(scope.scope)}
               isDisabled={isDisabled}
-              onChange={(selected) => toggle(scope.id, selected)}
+              onChange={(selected) => toggle(scope.scope, selected)}
             />
           </li>
         ))}

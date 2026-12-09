@@ -1,16 +1,15 @@
 import type { Page } from "@playwright/test";
 
-import { SCOPES } from "@/features/api-keys/scopes";
-
 import { atlas } from "../fixtures/atlas";
 import { expect, test } from "../fixtures/test";
 import { createKey, pickScope, rowWith, secretIn, settle, verifiedUser } from "../utils/api-keys";
+import { GRANTABLE } from "../utils/scopes";
 
 test.beforeEach(async () => {
   await atlas.reset();
 });
 
-const grantable = SCOPES.filter((scope) => scope.selfGrantable);
+const grantable = GRANTABLE;
 
 /** Exactly sk_kleros_ plus 43 base62 characters, with no further characters attached. */
 const EXACT_SECRET = /sk_kleros_[0-9A-Za-z]{43}(?![0-9A-Za-z])/;
@@ -33,7 +32,7 @@ async function createInDialog(page: Page, name: string) {
   const dialog = await openCreateDialog(page);
   const before = await dialog.elementHandle();
   await keyNameField(page).fill(name);
-  await pickScope(page, grantable[0]!.label);
+  await pickScope(page, grantable[0]!.description);
   await dialog
     .getByRole("button", { name: /create/i })
     .last()
@@ -76,7 +75,7 @@ test("A1: with no keys, the header offers Create key, the list says No keys yet,
 
   const dialog = await openCreateDialog(page);
   await expect(keyNameField(page)).toBeEditable();
-  for (const scope of grantable) await expect(dialog).toContainText(scope.label);
+  for (const scope of grantable) await expect(dialog).toContainText(scope.description);
 });
 
 test("A2: the create dialog turns into the secret view, ignores Escape, and closes on Done", async ({
@@ -148,7 +147,7 @@ test("A5: Revoke opens a dialog titled with the key's name and showing its prefi
   wallet,
 }) => {
   await verifiedUser(page, wallet);
-  const { prefix } = await createKey(page, "Old key", [grantable[0]!.label]);
+  const { prefix } = await createKey(page, "Old key", [grantable[0]!.description]);
   const row = rowWith(page, ["Old key", prefix]);
   const revokeDialog = page.getByRole("dialog").or(page.getByRole("alertdialog"));
 
@@ -177,8 +176,8 @@ test("A5: Revoke opens a dialog titled with the key's name and showing its prefi
 
 test("A6: a key created second is listed above the one created first", async ({ page, wallet }) => {
   await verifiedUser(page, wallet);
-  const first = await createKey(page, "First", [grantable[0]!.label]);
-  const second = await createKey(page, "Second", [grantable[0]!.label]);
+  const first = await createKey(page, "First", [grantable[0]!.description]);
+  const second = await createKey(page, "Second", [grantable[0]!.description]);
 
   for (const view of ["after create", "after reload"]) {
     if (view === "after reload") await wallet.revisit("/api-keys");

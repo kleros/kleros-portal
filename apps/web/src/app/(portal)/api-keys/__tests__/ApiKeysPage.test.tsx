@@ -7,11 +7,10 @@ import userEvent from "@testing-library/user-event";
 import { Kind, parse, type OperationDefinitionNode } from "graphql";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { SCOPES } from "@/features/api-keys/scopes";
-
 import { testAtlas } from "@/test/atlas";
 import { ADDRESS, SESSION_NOW, storeSession } from "@/test/jwt";
 import { renderWithQuery } from "@/test/render";
+import { SCOPES } from "@/test/scopes";
 
 import ApiKeysPage from "../page";
 
@@ -22,7 +21,7 @@ vi.mock("@kleros/kleros-app", async (importOriginal) => ({
 }));
 
 const SECRET = `sk_kleros_${"Z9k".repeat(14)}q`;
-const SCOPE = SCOPES.find((entry) => entry.selfGrantable)!;
+const SCOPE = SCOPES[0]!;
 const VERIFIED = { email: "builder@example.com", isEmailVerified: true, emailUpdateableAt: null };
 
 const router = {
@@ -58,6 +57,7 @@ function serveAtlas(answers: Partial<Record<string, Answer>> = {}) {
       calls.push(field);
       const override = answers[field]?.(body.variables ?? {});
       if (override) return override;
+      if (field === "selfGrantableScopes") return Response.json({ data: { selfGrantableScopes: SCOPES } });
       if (field === "apiKeys") return Response.json({ data: { apiKeys: keys } });
       if (field === "createApiKey") {
         const input = body.variables.input as { name: string; scopes: string[] };
@@ -95,7 +95,7 @@ function renderPage() {
 async function fillForm(user: ReturnType<typeof userEvent.setup>, name: string, scopes = [SCOPE]) {
   await user.click(await screen.findByRole("button", { name: "Create key" }));
   await user.type(await screen.findByRole("textbox", { name: /key name/i }), name);
-  for (const scope of scopes) await user.click(screen.getByLabelText(scope.label));
+  for (const scope of scopes) await user.click(screen.getByLabelText(scope.description));
 }
 
 const submit = (user: ReturnType<typeof userEvent.setup>) =>
@@ -265,7 +265,7 @@ it("removes a key Atlas no longer finds, and announces it, instead of asking to 
     id: 1,
     keyPrefix: "sk_kleros_AbCdEf",
     name: "Old key",
-    scopes: [SCOPE.id],
+    scopes: [SCOPE.scope],
     createdAt: SESSION_NOW.toISOString(),
   });
   const user = userEvent.setup();
@@ -287,7 +287,7 @@ it("returns focus to Revoke when the confirmation is cancelled", async () => {
     id: 1,
     keyPrefix: "sk_kleros_AbCdEf",
     name: "Old key",
-    scopes: [SCOPE.id],
+    scopes: [SCOPE.scope],
     createdAt: SESSION_NOW.toISOString(),
   });
   const user = userEvent.setup();
@@ -297,6 +297,21 @@ it("returns focus to Revoke when the confirmation is cancelled", async () => {
   await user.click(screen.getByRole("button", { name: "Cancel" }));
 
   await waitFor(() => expect(screen.getByRole("button", { name: "Revoke Old key" })).toHaveFocus());
+});
+
+it("offers Try again when the scope list fails, and enables Create key once it loads", async () => {
+  let refused = true;
+  serveAtlas({ selfGrantableScopes: () => (refused ? refusal("InternalServerError", 500) : undefined) });
+  const user = userEvent.setup();
+  renderPage();
+
+  expect(await screen.findByText(/Atlas could not answer/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Create key" })).toBeDisabled();
+  refused = false;
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+
+  await waitFor(() => expect(screen.getByRole("button", { name: "Create key" })).toBeEnabled());
+  expect(screen.queryByText(/Atlas could not answer/)).toBeNull();
 });
 
 it("shows Atlas's reference for support when the list fails on Atlas's side", async () => {
@@ -316,22 +331,6 @@ it("shows Atlas's reference for support when the list fails on Atlas's side", as
 
   expect(await screen.findByText(/Atlas could not answer/)).toBeVisible();
   expect(screen.getByText(/InternalServerError · 2026-11-30T12:00:00.000Z/)).toBeVisible();
-});
-
-it("shows an upload command for the new key's product, reading the key from the environment", async () => {
-  serveAtlas();
-  const user = userEvent.setup();
-  renderPage();
-  await fillForm(user, "Deploy key");
-  await submit(user);
-
-  const command = within(await screen.findByRole("dialog")).getByRole("region", { name: "Upload command" });
-
-  expect(SCOPE.id).toBe("ipfs:upload:courtv1");
-  expect(command).toHaveTextContent("-F product=CourtV1 -F role=generic");
-  expect(command).toHaveTextContent('-F "file=@./document.pdf;type=application/pdf"');
-  expect(command).toHaveTextContent("Bearer $KLEROS_API_KEY");
-  expect(command).not.toHaveTextContent(SECRET);
 });
 
 it("moves focus to the name and sends nothing when the name breaks Atlas's rule", async () => {
@@ -356,7 +355,7 @@ it("shows Atlas's refusal instead of cached keys when a refresh is refused outri
     id: 1,
     keyPrefix: "sk_kleros_AbCdEf",
     name: "Old key",
-    scopes: [SCOPE.id],
+    scopes: [SCOPE.scope],
     createdAt: SESSION_NOW.toISOString(),
   });
   const { client } = renderPage();
@@ -407,7 +406,7 @@ const OLD_KEY = {
   id: 1,
   keyPrefix: "sk_kleros_AbCdEf",
   name: "Old key",
-  scopes: [SCOPE.id],
+  scopes: [SCOPE.scope],
   createdAt: SESSION_NOW.toISOString(),
 };
 
@@ -585,7 +584,7 @@ it("shows both secrets, one after the other, when a create lands while another s
     id: 99,
     keyPrefix: FIRST.slice(0, 16),
     name: "First key",
-    scopes: [SCOPE.id],
+    scopes: [SCOPE.scope],
     createdAt: SESSION_NOW.toISOString(),
   };
   await act(async () => releaseFirst(Response.json({ data: { createApiKey: { ...row, apiKey: FIRST } } })));
