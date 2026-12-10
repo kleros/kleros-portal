@@ -39,7 +39,9 @@ function ApiKeys({ onCreate, newKeyId }: ApiKeysProps) {
             A key lets your scripts and servers upload files for Kleros products without signing in with a wallet.
           </p>
         </div>
-        {canCreate ? <Button small text="Create key" onPress={onCreate} isDisabled={scopes.status !== "ready"} /> : null}
+        {canCreate ? (
+          <Button small text="Create key" onPress={onCreate} isDisabled={scopes.status !== "ready"} />
+        ) : null}
       </div>
 
       {state.status === "problem" ? (
