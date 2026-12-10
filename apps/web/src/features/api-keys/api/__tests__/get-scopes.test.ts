@@ -33,7 +33,7 @@ describe("useSelfGrantableScopes", () => {
     await waitFor(() => expect(result.current).toMatchObject({ status: "failed", problem: "offline" }));
   });
 
-  it("calls a refresh failed at its first unanswered attempt, before the retries end", async () => {
+  it("calls a refresh failed at its first unanswered attempt, without asking again", async () => {
     let online = true;
     serve(() =>
       online

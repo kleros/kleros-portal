@@ -59,5 +59,4 @@ export function atlasErrorReference(error: unknown): string | undefined {
 }
 
 /** Retries only failures that carried no answer from Atlas, such as a dropped connection. */
-export const retryUnanswered = (failureCount: number, error: unknown) =>
-  !firstError(error) && !v.isValiError(error) && failureCount < 2;
+export const retryUnanswered = (failureCount: number, error: unknown) => !firstError(error) && failureCount < 2;

@@ -6,7 +6,7 @@ import * as v from "valibot";
 
 import { atlasClient } from "@/lib/atlas/client";
 
-import { atlasErrorReference, classifyApiKeyError, retryUnanswered } from "../utils/errors";
+import { atlasErrorReference, classifyApiKeyError } from "../utils/errors";
 
 const ScopeSchema = v.object({ scope: v.string(), description: v.string() });
 
@@ -29,7 +29,7 @@ const SELF_GRANTABLE_SCOPES = gql`
   }
 `;
 
-/** The scopes Atlas lets a user grant to their own key; any failed attempt fails the answer, cached or retrying. */
+/** The scopes Atlas lets a user grant to their own key; a failed attempt fails the answer until an attempt succeeds. */
 export function useSelfGrantableScopes(): ScopesState {
   const query = useQuery({
     queryKey: ["selfGrantableScopes"],
@@ -37,15 +37,14 @@ export function useSelfGrantableScopes(): ScopesState {
       atlasClient()
         .request<unknown>(SELF_GRANTABLE_SCOPES)
         .then((data) => v.parse(AnswerSchema, data).selfGrantableScopes),
-    retry: retryUnanswered,
+    retry: false,
   });
 
-  const error = query.error ?? query.failureReason;
-  if (error)
+  if (query.isError)
     return {
       status: "failed",
-      problem: classifyApiKeyError(error) === "offline" ? "offline" : "server",
-      reference: atlasErrorReference(error),
+      problem: classifyApiKeyError(query.error) === "offline" ? "offline" : "server",
+      reference: atlasErrorReference(query.error),
       retry: () => void query.refetch(),
     };
   if (query.data) return { status: "ready", scopes: query.data };

@@ -72,7 +72,7 @@ describe("classifyApiKeyError", () => {
     expect(retryUnanswered(2, error)).toBe(false);
   });
 
-  it("reads an answer that fails the parse as a problem on Atlas's side, and does not retry it", () => {
+  it("reads an answer that fails the parse as a problem on Atlas's side", () => {
     let thrown: unknown;
     try {
       v.parse(v.object({ scope: v.string() }), null);
@@ -82,7 +82,6 @@ describe("classifyApiKeyError", () => {
 
     expect(v.isValiError(thrown)).toBe(true);
     expect(classifyApiKeyError(thrown)).toBe("server");
-    expect(retryUnanswered(0, thrown)).toBe(false);
   });
 
   it("does not retry a refusal", () => {

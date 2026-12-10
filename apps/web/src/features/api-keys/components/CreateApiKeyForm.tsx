@@ -59,7 +59,6 @@ export function CreateApiKeyForm({ onCreated, onCancel, onPendingChange }: Creat
           setBadName(true);
           return event.currentTarget.querySelector("input")?.focus();
         }
-        if (answer.status === "failed") return;
         if (scopes.length === 0) return setNoScope(true);
         create.create({ name, scopes });
       }}
@@ -140,7 +139,7 @@ export function CreateApiKeyForm({ onCreated, onCancel, onPendingChange }: Creat
           type="submit"
           small
           text={create.isPending ? "Creating…" : "Create key"}
-          isDisabled={create.isPending}
+          isDisabled={create.isPending || answer.status !== "ready"}
         />
       </div>
     </form>
