@@ -1,4 +1,4 @@
-import { waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderHookWithQuery } from "@/test/render";
@@ -29,8 +29,23 @@ describe("useSelfGrantableScopes", () => {
     serve(() => Promise.reject(new TypeError("Failed to fetch")));
     const { result } = renderHookWithQuery(useSelfGrantableScopes);
 
-    await waitFor(() => expect(result.current).toMatchObject({ status: "failed", problem: "offline" }), {
-      timeout: 8_000,
-    });
-  }, 15_000);
+    await waitFor(() => expect(result.current).toMatchObject({ status: "failed", problem: "offline" }));
+  });
+
+  it("calls a refresh failed at its first unanswered attempt, before the retries end", async () => {
+    let online = true;
+    serve(() =>
+      online
+        ? Response.json({ data: { selfGrantableScopes: [{ scope: "s", description: "d" }] } })
+        : Promise.reject(new TypeError("Failed to fetch")),
+    );
+    const { result, client } = renderHookWithQuery(useSelfGrantableScopes);
+    await waitFor(() => expect(result.current).toMatchObject({ status: "ready" }));
+
+    online = false;
+    await act(() => void client.refetchQueries({ queryKey: ["selfGrantableScopes"] }));
+
+    await waitFor(() => expect(result.current).toMatchObject({ status: "failed", problem: "offline" }));
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
 });

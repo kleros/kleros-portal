@@ -59,6 +59,7 @@ export function CreateApiKeyForm({ onCreated, onCancel, onPendingChange }: Creat
           setBadName(true);
           return event.currentTarget.querySelector("input")?.focus();
         }
+        if (answer.status === "failed") return;
         if (scopes.length === 0) return setNoScope(true);
         create.create({ name, scopes });
       }}
@@ -101,23 +102,27 @@ export function CreateApiKeyForm({ onCreated, onCancel, onPendingChange }: Creat
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <ScopePicker
-          scopes={offered}
-          value={scopes}
-          onChange={(next) => {
-            setPicked(next);
-            setNoScope(false);
-          }}
-          isDisabled={create.isPending}
-          errorId={scopeError ? scopeErrorId : undefined}
-        />
-        {scopeError ? (
-          <p id={scopeErrorId} role="alert" className="text-klerosUIComponentsError text-sm">
-            {scopeError}
-          </p>
-        ) : null}
-      </div>
+      {answer.status === "failed" ? (
+        <ApiKeyNotice problem={answer.problem} retry={answer.retry} reference={answer.reference} />
+      ) : (
+        <div className="flex flex-col gap-2">
+          <ScopePicker
+            scopes={offered}
+            value={scopes}
+            onChange={(next) => {
+              setPicked(next);
+              setNoScope(false);
+            }}
+            isDisabled={create.isPending}
+            errorId={scopeError ? scopeErrorId : undefined}
+          />
+          {scopeError ? (
+            <p id={scopeErrorId} role="alert" className="text-klerosUIComponentsError text-sm">
+              {scopeError}
+            </p>
+          ) : null}
+        </div>
+      )}
 
       {create.problem === "registration" || create.problem === "verification" || create.problem === "unsupported" ? (
         <ApiKeyNotice problem={create.problem} />

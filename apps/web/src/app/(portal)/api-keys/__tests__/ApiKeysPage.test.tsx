@@ -314,6 +314,35 @@ it("offers Try again when the scope list fails, and enables Create key once it l
   expect(screen.queryByText(/Atlas could not answer/)).toBeNull();
 });
 
+it("shows the scope notice with Try again inside an open dialog when a refresh fails, and offers the scopes again after it", async () => {
+  let refused = false;
+  const { calls } = serveAtlas({
+    selfGrantableScopes: () => (refused ? refusal("InternalServerError", 500) : undefined),
+  });
+  const user = userEvent.setup();
+  renderPage();
+  await fillForm(user, "Deploy key");
+  const dialog = screen.getByRole("dialog");
+
+  refused = true;
+  await act(async () => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  const notice = await within(dialog).findByRole("alert");
+  expect(notice).toHaveTextContent(/Atlas could not answer/);
+  expect(within(dialog).queryByRole("group", { name: /Scopes/ })).toBeNull();
+  await submit(user);
+  expect(within(dialog).queryByText("Pick at least one scope.")).toBeNull();
+  expect(calls).not.toContain("createApiKey");
+
+  refused = false;
+  await user.click(within(notice).getByRole("button", { name: "Try again" }));
+  expect(await within(dialog).findByLabelText(SCOPE.description)).toBeVisible();
+  expect(within(dialog).queryByText(/Atlas could not answer/)).toBeNull();
+  expect(within(dialog).queryByText("Pick at least one scope.")).toBeNull();
+});
+
 it("offers a scope Atlas adds, and a created key's dialog shows no upload command", async () => {
   const added = { scope: "disputes:create:newproduct", description: "Open disputes for a new product" };
   serveAtlas({ selfGrantableScopes: () => Response.json({ data: { selfGrantableScopes: [...SCOPES, added] } }) });

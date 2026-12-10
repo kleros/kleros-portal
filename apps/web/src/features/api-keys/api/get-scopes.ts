@@ -29,7 +29,7 @@ const SELF_GRANTABLE_SCOPES = gql`
   }
 `;
 
-/** The scopes Atlas lets a user grant to their own key; a failed refresh fails the whole answer, cached or not. */
+/** The scopes Atlas lets a user grant to their own key; any failed attempt fails the answer, cached or retrying. */
 export function useSelfGrantableScopes(): ScopesState {
   const query = useQuery({
     queryKey: ["selfGrantableScopes"],
@@ -40,11 +40,12 @@ export function useSelfGrantableScopes(): ScopesState {
     retry: retryUnanswered,
   });
 
-  if (query.isError)
+  const error = query.error ?? query.failureReason;
+  if (error)
     return {
       status: "failed",
-      problem: classifyApiKeyError(query.error) === "offline" ? "offline" : "server",
-      reference: atlasErrorReference(query.error),
+      problem: classifyApiKeyError(error) === "offline" ? "offline" : "server",
+      reference: atlasErrorReference(error),
       retry: () => void query.refetch(),
     };
   if (query.data) return { status: "ready", scopes: query.data };
