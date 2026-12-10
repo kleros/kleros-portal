@@ -9,6 +9,7 @@ import KeyIcon from "@/assets/svgs/key.svg";
 import { cn } from "@/utils/cn";
 
 import type { ApiKey } from "../api/get-api-keys";
+import type { Scope } from "../api/get-scopes";
 import { useRevokeApiKey } from "../api/revoke-api-key";
 import { focusAfterDialogCloses } from "../utils/focus";
 import { formatCreatedAt } from "../utils/format";
@@ -18,6 +19,8 @@ export const KEYS_HEADING_ID = "keys-title";
 
 interface ApiKeyListProps {
   keys: ApiKey[];
+  /** What each scope lets a key do, as Atlas describes it; a scope missing here shows its id. */
+  descriptions: readonly Scope[];
   /** Set when the last refresh failed and `keys` may be out of date. */
   refreshFailed?: boolean;
   retry?: () => void;
@@ -28,7 +31,7 @@ interface ApiKeyListProps {
 const byNewest = (a: ApiKey, b: ApiKey) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
 
 /** The user's active keys, newest first, each with what it may do and a revoke that asks first. */
-export function ApiKeyList({ keys, refreshFailed, retry, newKeyId }: ApiKeyListProps) {
+export function ApiKeyList({ keys, descriptions, refreshFailed, retry, newKeyId }: ApiKeyListProps) {
   const [announcement, setAnnouncement] = useState("");
   const [revoking, setRevoking] = useState<{ key: ApiKey; opener: HTMLElement | null } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -87,6 +90,7 @@ export function ApiKeyList({ keys, refreshFailed, retry, newKeyId }: ApiKeyListP
             <ApiKeyRow
               key={key.id}
               apiKey={key}
+              descriptions={descriptions}
               isNew={key.id === newKeyId}
               onRevoke={() => setRevoking({ key, opener: document.activeElement as HTMLElement | null })}
             />
@@ -109,7 +113,17 @@ export function ApiKeyList({ keys, refreshFailed, retry, newKeyId }: ApiKeyListP
 }
 
 // Name, prefix, scopes, date and actions are direct children of the row, so the row is the smallest element holding them all.
-function ApiKeyRow({ apiKey, isNew, onRevoke }: { apiKey: ApiKey; isNew: boolean; onRevoke: () => void }) {
+function ApiKeyRow({
+  apiKey,
+  descriptions,
+  isNew,
+  onRevoke,
+}: {
+  apiKey: ApiKey;
+  descriptions: readonly Scope[];
+  isNew: boolean;
+  onRevoke: () => void;
+}) {
   return (
     <li
       className={cn(
@@ -130,7 +144,7 @@ function ApiKeyRow({ apiKey, isNew, onRevoke }: { apiKey: ApiKey; isNew: boolean
             key={scope}
             className="bg-klerosUIComponentsLightBackground border-klerosUIComponentsStroke rounded-full border px-2.5 py-0.5 text-xs break-words"
           >
-            {scope}
+            {descriptions.find((entry) => entry.scope === scope)?.description || scope}
           </li>
         ))}
       </ul>

@@ -11,7 +11,6 @@ import { useSelfGrantableScopes } from "@/features/api-keys/api/get-scopes";
 import { ApiKeyDialog, type ApiKeyDialogState } from "@/features/api-keys/components/ApiKeyDialog";
 import { ApiKeyList, KEYS_HEADING_ID } from "@/features/api-keys/components/ApiKeyList";
 import { ApiKeyNotice } from "@/features/api-keys/components/ApiKeyNotice";
-import { atlasErrorReference, classifyApiKeyError } from "@/features/api-keys/utils/errors";
 import { focusAfterDialogCloses } from "@/features/api-keys/utils/focus";
 
 import { SignInGate } from "@/components/auth/SignInGate";
@@ -30,7 +29,6 @@ function ApiKeys({ onCreate, newKeyId }: ApiKeysProps) {
   const userKnown = !(isFetchingUser && !user);
   const unconfirmed = Boolean(user?.email) && user?.isEmailVerified === false;
   const canCreate = state.status !== "problem" && userKnown && !unconfirmed;
-  const scopesFailed = !scopes.data && scopes.isError;
 
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
@@ -41,23 +39,25 @@ function ApiKeys({ onCreate, newKeyId }: ApiKeysProps) {
             A key lets your scripts and servers upload files for Kleros products without signing in with a wallet.
           </p>
         </div>
-        {canCreate ? <Button small text="Create key" onPress={onCreate} isDisabled={!scopes.data} /> : null}
+        {canCreate ? <Button small text="Create key" onPress={onCreate} isDisabled={scopes.status !== "ready"} /> : null}
       </div>
 
       {state.status === "problem" ? (
         <ApiKeyNotice problem={state.problem} retry={state.retry} reference={state.reference} />
       ) : (
         <>
-          {scopesFailed ? (
-            <ApiKeyNotice
-              problem={classifyApiKeyError(scopes.error) === "offline" ? "offline" : "server"}
-              retry={() => void scopes.refetch()}
-              reference={atlasErrorReference(scopes.error)}
-            />
+          {scopes.status === "failed" ? (
+            <ApiKeyNotice problem={scopes.problem} retry={scopes.retry} reference={scopes.reference} />
           ) : null}
           {userKnown && unconfirmed ? <ApiKeyNotice problem="verification" /> : null}
           {state.status === "ready" ? (
-            <ApiKeyList keys={state.keys} refreshFailed={state.refreshFailed} retry={state.retry} newKeyId={newKeyId} />
+            <ApiKeyList
+              keys={state.keys}
+              descriptions={scopes.status === "ready" ? scopes.scopes : []}
+              refreshFailed={state.refreshFailed}
+              retry={state.retry}
+              newKeyId={newKeyId}
+            />
           ) : (
             <div
               role="status"

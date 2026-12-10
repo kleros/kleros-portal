@@ -2,16 +2,23 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { gql } from "graphql-request";
+import * as v from "valibot";
 
 import { atlasClient } from "@/lib/atlas/client";
 
-import { retryUnanswered } from "../utils/errors";
+import { atlasErrorReference, classifyApiKeyError, retryUnanswered } from "../utils/errors";
+
+const ScopeSchema = v.object({ scope: v.string(), description: v.string() });
+
+const AnswerSchema = v.object({ selfGrantableScopes: v.array(ScopeSchema) });
 
 /** A scope a user may put on their own key, as Atlas describes it. */
-export interface Scope {
-  scope: string;
-  description: string;
-}
+export type Scope = v.InferOutput<typeof ScopeSchema>;
+
+type ScopesState =
+  | { status: "loading" }
+  | { status: "failed"; problem: "server" | "offline"; reference?: string; retry: () => void }
+  | { status: "ready"; scopes: Scope[] };
 
 const SELF_GRANTABLE_SCOPES = gql`
   query SelfGrantableScopes {
@@ -22,13 +29,24 @@ const SELF_GRANTABLE_SCOPES = gql`
   }
 `;
 
-/** The scopes Atlas lets a user grant to their own key. */
-export const useSelfGrantableScopes = () =>
-  useQuery({
+/** The scopes Atlas lets a user grant to their own key; a failed refresh fails the whole answer, cached or not. */
+export function useSelfGrantableScopes(): ScopesState {
+  const query = useQuery({
     queryKey: ["selfGrantableScopes"],
     queryFn: () =>
       atlasClient()
-        .request<{ selfGrantableScopes: Scope[] }>(SELF_GRANTABLE_SCOPES)
-        .then((data) => data.selfGrantableScopes),
+        .request<unknown>(SELF_GRANTABLE_SCOPES)
+        .then((data) => v.parse(AnswerSchema, data).selfGrantableScopes),
     retry: retryUnanswered,
   });
+
+  if (query.isError)
+    return {
+      status: "failed",
+      problem: v.isValiError(query.error) || classifyApiKeyError(query.error) !== "offline" ? "server" : "offline",
+      reference: atlasErrorReference(query.error),
+      retry: () => void query.refetch(),
+    };
+  if (query.data) return { status: "ready", scopes: query.data };
+  return { status: "loading" };
+}

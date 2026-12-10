@@ -27,11 +27,13 @@ interface CreateApiKeyFormProps {
 /** Name and scopes for a new key, as the body of the key dialog. */
 export function CreateApiKeyForm({ onCreated, onCancel, onPendingChange }: CreateApiKeyFormProps) {
   const [name, setName] = useState("");
-  const [scopes, setScopes] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
   const [noScope, setNoScope] = useState(false);
   const [badName, setBadName] = useState(false);
   const create = useCreateApiKey(onCreated);
-  const offered = useSelfGrantableScopes().data;
+  const answer = useSelfGrantableScopes();
+  const offered = answer.status === "ready" ? answer.scopes : [];
+  const scopes = picked.filter((id) => offered.some((entry) => entry.scope === id));
   useEffect(() => onPendingChange?.(create.isPending), [create.isPending, onPendingChange]);
   const counterId = useId();
   const nameErrorId = useId();
@@ -101,10 +103,10 @@ export function CreateApiKeyForm({ onCreated, onCancel, onPendingChange }: Creat
 
       <div className="flex flex-col gap-2">
         <ScopePicker
-          scopes={offered ?? []}
+          scopes={offered}
           value={scopes}
           onChange={(next) => {
-            setScopes(next);
+            setPicked(next);
             setNoScope(false);
           }}
           isDisabled={create.isPending}

@@ -50,6 +50,7 @@ describe("ApiKeyList", () => {
           key({ id: 3, name: "Same time high id", createdAt: "2026-12-01T10:00:00.000Z" }),
           key({ id: 4, name: "Newest", createdAt: "2026-12-02T10:00:00.000Z" }),
         ]}
+        descriptions={[]}
       />,
     );
 
@@ -65,7 +66,7 @@ describe("ApiKeyList", () => {
   it("names a key without a name as Unnamed key, through the revoke", async () => {
     const user = userEvent.setup();
     const revoked = serveRevoke(() => Response.json({ data: { revokeApiKey: true } }));
-    renderWithQuery(<ApiKeyList keys={[key({ id: 9, name: "" })]} />);
+    renderWithQuery(<ApiKeyList keys={[key({ id: 9, name: "" })]} descriptions={[]} />);
 
     expect(screen.getByText("Unnamed key")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Revoke unnamed key" }));
@@ -81,7 +82,7 @@ describe("ApiKeyList", () => {
   it("closes on Cancel and on Escape without revoking", async () => {
     const user = userEvent.setup();
     const revoked = serveRevoke(() => Response.json({ data: { revokeApiKey: true } }));
-    renderWithQuery(<ApiKeyList keys={[key({})]} />);
+    renderWithQuery(<ApiKeyList keys={[key({})]} descriptions={[]} />);
 
     await user.click(screen.getByRole("button", { name: "Revoke Indexer" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
@@ -98,7 +99,7 @@ describe("ApiKeyList", () => {
   it("stays open and disabled while the revoke is pending", async () => {
     const user = userEvent.setup();
     serveRevoke(() => new Promise<Response>(() => {}));
-    renderWithQuery(<ApiKeyList keys={[key({})]} />);
+    renderWithQuery(<ApiKeyList keys={[key({})]} descriptions={[]} />);
 
     await user.click(screen.getByRole("button", { name: "Revoke Indexer" }));
     const dialog = await screen.findByRole("dialog");
@@ -117,12 +118,27 @@ describe("ApiKeyList", () => {
   ])("says why a %s refusal left the key in place", async (code, status, message) => {
     const user = userEvent.setup();
     serveRevoke(() => refusal(code, status));
-    renderWithQuery(<ApiKeyList keys={[key({})]} />);
+    renderWithQuery(<ApiKeyList keys={[key({})]} descriptions={[]} />);
 
     await user.click(screen.getByRole("button", { name: "Revoke Indexer" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Revoke key" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("A4: a pill shows Atlas's description for a known scope and the id for one the answer lacks", () => {
+    renderWithQuery(
+      <ApiKeyList
+        keys={[key({ scopes: ["ipfs:upload:courtv2", "pohv2"] })]}
+        descriptions={[
+          { scope: "ipfs:upload:courtv2", description: "Upload files to the CourtV2 bucket" },
+          { scope: "ipfs:upload:curate", description: "Upload files to the Curate bucket" },
+        ]}
+      />,
+    );
+
+    const pills = within(screen.getByRole("list", { name: "Scopes" })).getAllByRole("listitem");
+    expect(pills.map((pill) => pill.textContent)).toEqual(["Upload files to the CourtV2 bucket", "pohv2"]);
   });
 });
