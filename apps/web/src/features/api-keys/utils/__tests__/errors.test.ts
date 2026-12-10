@@ -1,5 +1,6 @@
 import { GraphQLError } from "graphql";
 import { ClientError } from "graphql-request";
+import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 
 import { atlasErrorReference, classifyApiKeyError, NAME_RULE, retryUnanswered } from "../errors";
@@ -69,6 +70,19 @@ describe("classifyApiKeyError", () => {
     expect(retryUnanswered(0, error)).toBe(true);
     expect(retryUnanswered(1, error)).toBe(true);
     expect(retryUnanswered(2, error)).toBe(false);
+  });
+
+  it("reads an answer that fails the parse as a problem on Atlas's side, and does not retry it", () => {
+    let thrown: unknown;
+    try {
+      v.parse(v.object({ scope: v.string() }), null);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(v.isValiError(thrown)).toBe(true);
+    expect(classifyApiKeyError(thrown)).toBe("server");
+    expect(retryUnanswered(0, thrown)).toBe(false);
   });
 
   it("does not retry a refusal", () => {

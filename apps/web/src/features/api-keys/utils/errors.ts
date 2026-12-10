@@ -1,3 +1,5 @@
+import * as v from "valibot";
+
 /** What went wrong with an API key request, by the next step it asks of the user. */
 export type ApiKeyProblem =
   | "registration"
@@ -42,7 +44,7 @@ const gotAnswer = (error: unknown) => typeof (error as Answered)?.response?.stat
 /** Atlas answers create with a bare 400 for any input its validator refuses, name and scopes alike. */
 export function classifyApiKeyError(error: unknown): ApiKeyProblem {
   const first = firstError(error);
-  if (!first) return gotAnswer(error) ? "server" : "offline";
+  if (!first) return gotAnswer(error) || v.isValiError(error) ? "server" : "offline";
   const code = first.extensions?.code;
   if (code && BY_CODE[code]) return BY_CODE[code];
   if (code === "GRAPHQL_VALIDATION_FAILED" && API_KEY_SCHEMA.test(first.message ?? "")) return "unsupported";
@@ -57,4 +59,5 @@ export function atlasErrorReference(error: unknown): string | undefined {
 }
 
 /** Retries only failures that carried no answer from Atlas, such as a dropped connection. */
-export const retryUnanswered = (failureCount: number, error: unknown) => !firstError(error) && failureCount < 2;
+export const retryUnanswered = (failureCount: number, error: unknown) =>
+  !firstError(error) && !v.isValiError(error) && failureCount < 2;

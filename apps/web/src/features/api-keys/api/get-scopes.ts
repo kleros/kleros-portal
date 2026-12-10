@@ -43,7 +43,7 @@ export function useSelfGrantableScopes(): ScopesState {
   if (query.isError)
     return {
       status: "failed",
-      problem: v.isValiError(query.error) || classifyApiKeyError(query.error) !== "offline" ? "server" : "offline",
+      problem: classifyApiKeyError(query.error) === "offline" ? "offline" : "server",
       reference: atlasErrorReference(query.error),
       retry: () => void query.refetch(),
     };
