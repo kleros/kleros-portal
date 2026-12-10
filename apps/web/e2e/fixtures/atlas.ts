@@ -27,6 +27,7 @@ export const atlas = {
     call("POST", "/__test/faults", fault),
   clearFaults: () => call("DELETE", "/__test/faults"),
   shiftClock: (offsetSeconds: number) => call("POST", "/__test/clock", { offsetSeconds }),
+  setClock: (at: Date) => atlas.shiftClock((at.getTime() - Date.now()) / 1000),
   confirmation: (address: string) =>
     call("GET", `/__test/confirmation?address=${address}`) as Promise<{ token: string; expiresAt: string }>,
   requests: () => call("GET", "/__test/requests") as Promise<RecordedRequest[]>,

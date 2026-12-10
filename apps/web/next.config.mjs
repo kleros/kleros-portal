@@ -6,6 +6,8 @@ import { securityHeaders } from "./src/config/securityHeaders.mjs";
 const nextConfig = {
   // the production-mode e2e build goes beside the real one, so it never overwrites a deployable .next
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // an unset NEXT_PUBLIC_ variable stays a runtime lookup; a set one is inlined, so its dead branches drop out
+  env: { NEXT_PUBLIC_E2E_TEST_WALLET: process.env.NEXT_PUBLIC_E2E_TEST_WALLET ?? "false" },
   async headers() {
     return [
       {

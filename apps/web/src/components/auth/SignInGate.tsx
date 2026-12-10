@@ -13,8 +13,14 @@ import { atlasErrorMessage } from "@/lib/atlas/client";
 const isRejection = (error: unknown) =>
   /reject|denied|cancel/i.test(error instanceof Error ? `${error.name} ${error.message}` : String(error));
 
+interface SignInGateProps {
+  /** The heading of the sign-in prompt, about the page the gate guards. */
+  title: string;
+  children: ReactNode;
+}
+
 /** Renders `children` once the connected wallet has signed in to Atlas; until then, the next step. */
-export function SignInGate({ children }: { children: ReactNode }) {
+export function SignInGate({ title, children }: SignInGateProps) {
   const { address } = useAccount();
   const { isVerified, isSigningIn, authoriseUser } = useAtlasProvider();
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +44,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
     >
       <div className="flex flex-col gap-2">
         <h1 id="sign-in-title" className="text-2xl font-semibold tracking-tight">
-          Your Kleros emails, in one place
+          {title}
         </h1>
         <p className="text-klerosUIComponentsSecondaryText text-sm leading-5">
           {address

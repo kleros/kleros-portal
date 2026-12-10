@@ -15,7 +15,7 @@ export function RemoveEmail() {
       <div className="flex flex-col gap-1">
         <h3 className="text-base font-semibold">Remove my email</h3>
         <p className="text-klerosUIComponentsSecondaryText text-sm leading-5">
-          Deletes your address and every choice above, for all Kleros products.
+          Deletes your address, every choice above and your API keys, for all Kleros products.
         </p>
       </div>
       <Button
@@ -38,8 +38,8 @@ export function RemoveEmail() {
         <div className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">Remove your email?</h2>
           <p className="text-klerosUIComponentsSecondaryText text-sm leading-5">
-            Every Kleros product stops emailing you, and your notification choices are deleted. You can add an email
-            again later; it starts from the defaults.
+            Every Kleros product stops emailing you, your notification choices are deleted, and your API keys are
+            revoked. You can add an email again later; it starts from the defaults, with no keys.
           </p>
         </div>
         {remove.isError ? (
