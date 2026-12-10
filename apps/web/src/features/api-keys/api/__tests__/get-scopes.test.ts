@@ -19,9 +19,10 @@ describe("useSelfGrantableScopes", () => {
     ["an entry without scope", [{ description: "no id" }]],
   ])("calls a malformed answer (%s) an Atlas failure at once, without asking again", async (_name, answer) => {
     serve(() => Response.json({ data: { selfGrantableScopes: answer } }));
-    const { result } = renderHookWithQuery(useSelfGrantableScopes);
+    const { result, client } = renderHookWithQuery(useSelfGrantableScopes);
 
     await waitFor(() => expect(result.current).toMatchObject({ status: "failed", problem: "server" }));
+    expect(client.getQueryState(["selfGrantableScopes"])).toMatchObject({ status: "error", fetchStatus: "idle" });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
