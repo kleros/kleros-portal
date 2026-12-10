@@ -49,4 +49,28 @@ describe("useSelfGrantableScopes", () => {
     await waitFor(() => expect(result.current).toMatchObject({ status: "failed", problem: "offline" }));
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+
+  it("stays failed while Try again waits for its answer, and is ready once a good answer arrives", async () => {
+    const good = () => Response.json({ data: { selfGrantableScopes: [{ scope: "s", description: "d" }] } });
+    let answer: () => Response | Promise<Response> = good;
+    serve(() => answer());
+    const { result, client } = renderHookWithQuery(useSelfGrantableScopes);
+    await waitFor(() => expect(result.current).toMatchObject({ status: "ready" }));
+
+    answer = () => new Response("Internal Server Error", { status: 500 });
+    await act(() => void client.refetchQueries({ queryKey: ["selfGrantableScopes"] }));
+    await waitFor(() => expect(result.current).toMatchObject({ status: "failed", problem: "server" }));
+
+    let answerRetry = (_response: Response) => {};
+    answer = () => new Promise<Response>((resolve) => (answerRetry = resolve));
+    const failed = result.current;
+    if (failed.status !== "failed") throw new Error("expected a failed answer");
+    act(() => failed.retry());
+
+    await waitFor(() => expect(client.getQueryState(["selfGrantableScopes"])?.fetchStatus).toBe("fetching"));
+    expect(result.current).toMatchObject({ status: "failed", problem: "server" });
+
+    await act(async () => answerRetry(good()));
+    await waitFor(() => expect(result.current).toMatchObject({ status: "ready" }));
+  });
 });

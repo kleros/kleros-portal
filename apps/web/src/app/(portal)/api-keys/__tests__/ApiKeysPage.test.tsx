@@ -332,6 +332,7 @@ it("shows the scope notice with Try again inside an open dialog when a refresh f
   const notice = await within(dialog).findByRole("alert");
   expect(notice).toHaveTextContent(/Atlas could not answer/);
   expect(within(dialog).queryByRole("group", { name: /Scopes/ })).toBeNull();
+  expect(within(dialog).getByRole("button", { name: "Create key" })).toBeDisabled();
   await submit(user);
   expect(within(dialog).queryByText("Pick at least one scope.")).toBeNull();
   expect(calls).not.toContain("createApiKey");
