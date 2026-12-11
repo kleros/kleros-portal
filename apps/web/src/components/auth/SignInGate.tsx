@@ -16,14 +16,21 @@ const isRejection = (error: unknown) =>
 /** Renders `children` once the connected wallet has signed in to Atlas; until then, the next step. */
 export function SignInGate({ children }: { children: ReactNode }) {
   const { address } = useAccount();
-  const { isVerified, isSigningIn, authoriseUser } = useAtlasProvider();
-  const [error, setError] = useState<string | null>(null);
+  const { isVerified } = useAtlasProvider();
 
   if (address && isVerified) return children;
+  return <SignInStep title="Your Kleros emails, in one place" />;
+}
+
+/** Connect, then sign in to Atlas. `onSigned` runs when the sign-in resolves; `notice` shows until a newer error. */
+export function SignInStep({ title, onSigned, notice }: { title: string; onSigned?: () => void; notice?: string }) {
+  const { address } = useAccount();
+  const { isSigningIn, authoriseUser } = useAtlasProvider();
+  const [error, setError] = useState<string | null>(null);
 
   const signIn = () => {
     setError(null);
-    authoriseUser().catch((cause: unknown) => {
+    authoriseUser().then(onSigned, (cause: unknown) => {
       if (isRejection(cause)) return setError("You declined the signature in your wallet.");
       // Atlas's messages ("Error fetching nonce") are not written for people; keep them for support
       console.error("Sign-in failed:", atlasErrorMessage(cause));
@@ -38,7 +45,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
     >
       <div className="flex flex-col gap-2">
         <h1 id="sign-in-title" className="text-2xl font-semibold tracking-tight">
-          Your Kleros emails, in one place
+          {title}
         </h1>
         <p className="text-klerosUIComponentsSecondaryText text-sm leading-5">
           {address
@@ -54,7 +61,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
       )}
 
       <p role="alert" className="text-klerosUIComponentsError min-h-5 text-sm">
-        {error}
+        {error ?? notice}
       </p>
     </section>
   );
