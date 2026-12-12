@@ -9,6 +9,7 @@ const STATUS = {
   invalid_request: 400,
   unauthenticated: 401,
   misconfigured: 500,
+  internal: 500,
   atlas_failed: 502,
   descope_failed: 502,
 } as const;
@@ -51,16 +52,9 @@ function descopeSettings() {
   };
 }
 
-const Unauthenticated = v.object({ extensions: v.object({ equivalentHTTPStatusCode: v.literal(401) }) });
-
-const AtlasRefusal = v.object({
-  errors: v.pipe(
-    v.array(v.unknown()),
-    v.someItem((entry) => v.is(Unauthenticated, entry)),
-  ),
-});
-
-const isUnauthenticated = (error: unknown) => error instanceof ClientError && v.is(AtlasRefusal, error.response);
+const isUnauthenticated = (error: unknown) =>
+  error instanceof ClientError &&
+  Boolean(error.response.errors?.some((entry) => entry.extensions?.equivalentHTTPStatusCode === 401));
 
 async function atlasAddress(atlasToken: string): Promise<string> {
   const failed = new SignInError("atlas_failed", "Kleros could not confirm your wallet sign-in. Try again.");
@@ -122,10 +116,15 @@ export async function handleAgentSignIn(request: Request): Promise<Response> {
     const redirectUrl = await completeExternalAuth(descope, body.output.externalAuthReqId, address);
     return Response.json({ redirectUrl }, { headers: NO_STORE });
   } catch (error) {
-    if (!(error instanceof SignInError)) throw error;
+    const failure = error instanceof SignInError ? error : unexpected(error);
     return Response.json(
-      { error: { code: error.code, message: error.message } },
-      { status: STATUS[error.code], headers: NO_STORE },
+      { error: { code: failure.code, message: failure.message } },
+      { status: STATUS[failure.code], headers: NO_STORE },
     );
   }
+}
+
+function unexpected(error: unknown) {
+  console.error("Agent sign-in failed:", error instanceof Error ? error.name : typeof error);
+  return new SignInError("internal", "Something went wrong. Start again from your AI client.");
 }
