@@ -1,4 +1,4 @@
-import { ClientError, gql } from "graphql-request";
+import { gql } from "graphql-request";
 import * as v from "valibot";
 
 import { atlasClient } from "@/lib/atlas/client";
@@ -9,7 +9,6 @@ const STATUS = {
   invalid_request: 400,
   unauthenticated: 401,
   misconfigured: 500,
-  internal: 500,
   atlas_failed: 502,
   descope_failed: 502,
 } as const;
@@ -52,9 +51,16 @@ function descopeSettings() {
   };
 }
 
-const isUnauthenticated = (error: unknown) =>
-  error instanceof ClientError &&
-  Boolean(error.response.errors?.some((entry) => entry.extensions?.equivalentHTTPStatusCode === 401));
+const Unauthenticated = v.object({ extensions: v.object({ equivalentHTTPStatusCode: v.literal(401) }) });
+
+const AtlasRefusal = v.object({
+  response: v.object({
+    errors: v.pipe(
+      v.array(v.unknown()),
+      v.someItem((entry) => v.is(Unauthenticated, entry)),
+    ),
+  }),
+});
 
 async function atlasAddress(atlasToken: string): Promise<string> {
   const failed = new SignInError("atlas_failed", "Kleros could not confirm your wallet sign-in. Try again.");
@@ -62,7 +68,7 @@ async function atlasAddress(atlasToken: string): Promise<string> {
   try {
     answer = await atlasClient(atlasToken).request(USER_QUERY);
   } catch (error) {
-    if (!isUnauthenticated(error)) throw failed;
+    if (!v.is(AtlasRefusal, error)) throw failed;
     throw new SignInError("unauthenticated", "Your wallet sign-in has expired or is not valid. Sign in again.");
   }
   const parsed = v.safeParse(AtlasAnswer, answer);
@@ -116,15 +122,10 @@ export async function handleAgentSignIn(request: Request): Promise<Response> {
     const redirectUrl = await completeExternalAuth(descope, body.output.externalAuthReqId, address);
     return Response.json({ redirectUrl }, { headers: NO_STORE });
   } catch (error) {
-    const failure = error instanceof SignInError ? error : unexpected(error);
+    if (!(error instanceof SignInError)) throw error;
     return Response.json(
-      { error: { code: failure.code, message: failure.message } },
-      { status: STATUS[failure.code], headers: NO_STORE },
+      { error: { code: error.code, message: error.message } },
+      { status: STATUS[error.code], headers: NO_STORE },
     );
   }
-}
-
-function unexpected(error: unknown) {
-  console.error("Agent sign-in failed:", error instanceof Error ? error.name : typeof error);
-  return new SignInError("internal", "Something went wrong. Start again from your AI client.");
 }
