@@ -11,7 +11,10 @@ import { clearAuthToken, isAuthTokenStored, readAuthToken } from "@/lib/atlas/se
 
 import { requestAgentSignIn } from "../api/agentSignIn";
 
-type Step = { kind: "sign"; notice?: string } | { kind: "continue"; address: string; atlasToken: string };
+type Step =
+  | { kind: "sign"; notice?: string }
+  | { kind: "continue"; address: string; atlasToken: string }
+  | { kind: "handingOff"; address: string };
 
 const NO_TOKEN_NOTICE = "The sign-in did not finish for the connected wallet. Sign in again.";
 
@@ -42,12 +45,14 @@ export function useAgentSignIn(externalAuthReqId: string) {
   };
 
   return {
-    signedAddress: step.kind === "continue" ? step.address : undefined,
+    signedAddress: step.kind === "sign" ? undefined : step.address,
     takeSignature,
     handOff: () => {
-      if (step.kind === "continue") mutation.mutate(step.atlasToken);
+      if (step.kind !== "continue") return;
+      setStep({ kind: "handingOff", address: step.address });
+      mutation.mutate(step.atlasToken);
     },
-    isHandingOff: mutation.isPending || mutation.isSuccess,
+    isHandingOff: step.kind === "handingOff",
     error: step.kind === "sign" ? step.notice : undefined,
   };
 }
