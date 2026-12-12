@@ -3,10 +3,21 @@ import type { Page } from "@playwright/test";
 import { signToken } from "@/test/jwt";
 
 import { atlas } from "../fixtures/atlas";
+import { descopeStub } from "../fixtures/descope";
 import { expect, test } from "../fixtures/test";
 import type { WalletFixture } from "../fixtures/wallet";
 
 const LOGIN_PAGE = "/oauth/login?external_auth_req_id=req123";
+
+const descope = descopeStub();
+
+test.beforeAll(async () => {
+  await descope.start();
+});
+
+test.afterAll(async () => {
+  await descope.stop();
+});
 
 test.beforeEach(async () => {
   await atlas.reset();
@@ -45,6 +56,20 @@ test("leaving the agent sign-in after signing keeps the tab signed in", async ({
   await connect(page, wallet);
   await page.getByRole("main").getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Continue to your AI client" })).toBeVisible();
+
+  await openNotifications(page);
+
+  await expect(page).toHaveURL(/\/notifications$/);
+  await expect(page.getByRole("heading", { name: "Where should we email you?" })).toBeVisible();
+});
+
+test("leaving the agent sign-in after a route error keeps the tab signed in", async ({ page, wallet }) => {
+  descope.answer({ status: 500, body: { errorCode: "E000000", errorDescription: "stub failure" } });
+  await page.goto(LOGIN_PAGE);
+  await connect(page, wallet);
+  await page.getByRole("main").getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("main").getByRole("button", { name: "Sign in" })).toBeVisible();
 
   await openNotifications(page);
 
