@@ -1,4 +1,5 @@
 import { GraphQLClient } from "graphql-request";
+import * as v from "valibot";
 
 import { env } from "@/config/env";
 
@@ -8,8 +9,13 @@ export const atlasClient = (token?: string) =>
     headers: token ? { authorization: `Bearer ${token}` } : undefined,
   });
 
+const AtlasFailure = v.object({
+  response: v.object({ errors: v.looseTuple([v.object({ message: v.string() })]) }),
+});
+
 /** The first GraphQL error message of a graphql-request failure, else the error's own message. */
 export function atlasErrorMessage(error: unknown): string {
-  const response = (error as { response?: { errors?: { message?: string }[] } })?.response;
-  return response?.errors?.[0]?.message ?? (error instanceof Error ? error.message : "Unknown error");
+  const failure = v.safeParse(AtlasFailure, error);
+  if (failure.success) return failure.output.response.errors[0].message;
+  return error instanceof Error ? error.message : "Unknown error";
 }
