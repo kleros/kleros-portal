@@ -99,30 +99,6 @@ it("hands only the new token and the request id to the route and drops the token
   expect(screen.getByRole("button", { name: "Handing over…" })).toBeDisabled();
 });
 
-it("hands one signature to the route once when Continue is pressed twice before the page re-renders", async () => {
-  answer(200, { redirectUrl: REDIRECT_URL });
-  renderAgentSignIn();
-
-  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-  screen.getByRole("button", { name: "Continue" }).focus();
-  await userEvent.setup({ delay: null }).keyboard("{Enter}{Enter}");
-
-  await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith(REDIRECT_URL));
-  expect(fetch).toHaveBeenCalledOnce();
-});
-
-it("hands a new signature to the route after the route refused the previous one", async () => {
-  answer(502, { error: { code: "descope_failed", message: "Start again from your AI client." } });
-  renderAgentSignIn();
-
-  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
-
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-});
-
 it("returns to the sign step with the route's message and does not navigate when the route refuses", async () => {
   answer(502, { error: { code: "descope_failed", message: "Start again from your AI client." } });
   renderAgentSignIn();

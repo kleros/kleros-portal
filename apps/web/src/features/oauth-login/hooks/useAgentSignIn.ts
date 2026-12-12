@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
@@ -20,7 +20,6 @@ export function useAgentSignIn(externalAuthReqId: string) {
   const { address } = useAccount();
   const { signOutOfAtlas } = useSession();
   const [step, setStep] = useState<Step>({ kind: "sign" });
-  const handedOff = useRef(false);
 
   useEffect(() => {
     if (isAuthTokenStored()) signOutOfAtlas();
@@ -37,7 +36,6 @@ export function useAgentSignIn(externalAuthReqId: string) {
 
   const takeSignature = () => {
     const atlasToken = readAuthToken(address);
-    handedOff.current = false;
     setStep(
       address && atlasToken ? { kind: "continue", address, atlasToken } : { kind: "sign", notice: NO_TOKEN_NOTICE },
     );
@@ -47,9 +45,7 @@ export function useAgentSignIn(externalAuthReqId: string) {
     signedAddress: step.kind === "continue" ? step.address : undefined,
     takeSignature,
     handOff: () => {
-      if (step.kind !== "continue" || handedOff.current) return;
-      handedOff.current = true;
-      mutation.mutate(step.atlasToken);
+      if (step.kind === "continue") mutation.mutate(step.atlasToken);
     },
     isHandingOff: mutation.isPending || mutation.isSuccess,
     error: step.kind === "sign" ? step.notice : undefined,
