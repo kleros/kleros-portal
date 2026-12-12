@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADDRESS, signToken } from "@/test/jwt";
 
-import { clearAuthToken, readAuthToken } from "../session";
+import { clearAuthToken, isAuthTokenStored, readAuthToken } from "../session";
 
 const now = 1_800_000_000;
 beforeEach(() => sessionStorage.clear());
@@ -50,6 +50,16 @@ describe("readAuthToken", () => {
   });
 });
 
+describe("isAuthTokenStored", () => {
+  it("sees a stored session for any address and none once cleared", async () => {
+    expect(isAuthTokenStored()).toBe(false);
+    sessionStorage.setItem("authToken", JSON.stringify(await signToken({ sub: "0x1" })));
+    expect(isAuthTokenStored()).toBe(true);
+    clearAuthToken();
+    expect(isAuthTokenStored()).toBe(false);
+  });
+});
+
 describe("clearAuthToken", () => {
   it("removes only the auth token", async () => {
     sessionStorage.setItem("authToken", JSON.stringify(await signToken({ sub: ADDRESS })));
@@ -72,6 +82,7 @@ it("treats a blocked sessionStorage getter as an unavailable session", () => {
     throw new DOMException("Storage denied", "SecurityError");
   });
   expect(readAuthToken(ADDRESS, now)).toBeUndefined();
+  expect(isAuthTokenStored()).toBe(false);
   expect(() => clearAuthToken()).not.toThrow();
 });
 

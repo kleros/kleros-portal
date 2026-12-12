@@ -20,6 +20,15 @@ export function readAuthToken(address: string | undefined, nowSeconds = Date.now
   }
 }
 
+/** Whether the tab holds an Atlas session for any address. */
+export function isAuthTokenStored() {
+  try {
+    return window.sessionStorage.getItem(AUTH_TOKEN_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Forgets the session; `AtlasProvider` re-reads storage only on mount, so callers must remount it. */
 export function clearAuthToken() {
   try {

@@ -4,7 +4,7 @@ import { Button } from "@kleros/ui-components-library";
 import { useAppKit } from "@reown/appkit/react";
 import { useAccount } from "wagmi";
 
-import { useSignOut } from "@/components/providers/SessionContext";
+import { useSession } from "@/components/providers/SessionContext";
 
 import { shortenAddress } from "@/utils/address";
 
@@ -15,7 +15,7 @@ export function ConnectWalletButton({ text = "Connect wallet", small }: { text?:
 
 export function AccountMenu() {
   const { address, isConnected } = useAccount();
-  const signOut = useSignOut();
+  const { signOut } = useSession();
 
   if (!isConnected || !address) return <ConnectWalletButton small />;
 

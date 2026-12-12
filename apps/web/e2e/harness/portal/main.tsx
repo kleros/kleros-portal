@@ -107,7 +107,7 @@ if (state === "loading") {
 function Harness() {
   return (
     <QueryClientProvider client={queryClient}>
-      <SessionContext.Provider value={() => {}}>
+      <SessionContext.Provider value={{ signOut: () => {}, signOutOfAtlas: () => {} }}>
         <Shell>
           <SignInGate>
             <NotificationSettings

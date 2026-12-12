@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 
-import { clearAuthToken, readAuthToken } from "@/lib/atlas/session";
+import { useSession } from "@/components/providers/SessionContext";
+
+import { clearAuthToken, isAuthTokenStored, readAuthToken } from "@/lib/atlas/session";
 
 import { requestAgentSignIn } from "../api/agentSignIn";
 
@@ -13,22 +15,27 @@ type Step = { kind: "sign"; notice?: string } | { kind: "continue"; address: str
 
 const NO_TOKEN_NOTICE = "The sign-in did not finish for the connected wallet. Sign in again.";
 
-/** One agent sign-in: clears any stored Atlas session on mount and holds only the token signed for here, out of storage. */
+/** One agent sign-in: signs the tab out of Atlas on arrival, so only a signature made here reaches the route. */
 export function useAgentSignIn(externalAuthReqId: string) {
   const { address } = useAccount();
+  const { signOutOfAtlas } = useSession();
   const [step, setStep] = useState<Step>({ kind: "sign" });
 
-  useEffect(clearAuthToken, []);
+  useEffect(() => {
+    if (isAuthTokenStored()) signOutOfAtlas();
+  }, [signOutOfAtlas]);
 
   const mutation = useMutation({
     mutationFn: (atlasToken: string) => requestAgentSignIn({ externalAuthReqId, atlasToken }),
-    onSuccess: (redirectUrl) => window.location.assign(redirectUrl),
+    onSuccess: (redirectUrl) => {
+      clearAuthToken();
+      window.location.assign(redirectUrl);
+    },
     onError: (error) => setStep({ kind: "sign", notice: error.message }),
   });
 
   const takeSignature = () => {
     const atlasToken = readAuthToken(address);
-    clearAuthToken();
     setStep(
       address && atlasToken ? { kind: "continue", address, atlasToken } : { kind: "sign", notice: NO_TOKEN_NOTICE },
     );

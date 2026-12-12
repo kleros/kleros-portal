@@ -2,10 +2,12 @@
 
 import { createContext, useContext } from "react";
 
-export const SessionContext = createContext<(() => void) | null>(null);
+import type { useSessionSignOut } from "@/hooks/useSessionSignOut";
 
-export function useSignOut() {
-  const signOut = useContext(SessionContext);
-  if (!signOut) throw new Error("useSignOut requires Web3Providers");
-  return signOut;
+export const SessionContext = createContext<ReturnType<typeof useSessionSignOut> | null>(null);
+
+export function useSession() {
+  const session = useContext(SessionContext);
+  if (!session) throw new Error("useSession requires Web3Providers");
+  return session;
 }
