@@ -90,13 +90,28 @@ it("returns to the sign step with the route's message and does not navigate when
   expect(assign).not.toHaveBeenCalled();
 });
 
-it("stays on the sign step when signing leaves no token for the connected wallet", async () => {
+it("says so and stays on the sign step when signing leaves no token for the connected wallet", async () => {
   atlas.authoriseUser.mockImplementation(async () => store(await signToken({ sub: "0x1", exp: inOneHour() })));
   renderWithQuery(<AgentSignIn externalAuthReqId="req123" />);
 
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-  await waitFor(() => expect(stored()).toBeNull());
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "The sign-in did not finish for the connected wallet. Sign in again.",
+  );
+  expect(stored()).toBeNull();
   expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
+});
+
+it("says so when the wallet sign-in resolves without storing a token", async () => {
+  atlas.authoriseUser.mockResolvedValue(undefined);
+  renderWithQuery(<AgentSignIn externalAuthReqId="req123" />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "The sign-in did not finish for the connected wallet. Sign in again.",
+  );
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
 });
