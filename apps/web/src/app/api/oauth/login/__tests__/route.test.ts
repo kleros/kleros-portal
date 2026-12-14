@@ -32,7 +32,7 @@ interface Recorded {
 
 const atlasCalls: Recorded[] = [];
 const descopeCalls: Recorded[] = [];
-let descopeAnswer: { status: number; body: string };
+let descopeAnswer: { status: number; body: string; location?: string };
 
 const record = (req: IncomingMessage, into: Recorded[], then: (raw: string) => void) => {
   let raw = "";
@@ -74,7 +74,10 @@ const atlasServer = createServer((req, res) =>
 
 const descopeServer = createServer((req, res) =>
   record(req, descopeCalls, () => {
-    res.writeHead(descopeAnswer.status, { "content-type": "application/json" });
+    res.writeHead(descopeAnswer.status, {
+      "content-type": "application/json",
+      ...(descopeAnswer.location ? { location: descopeAnswer.location } : {}),
+    });
     res.end(descopeAnswer.body);
   }),
 );
@@ -310,6 +313,18 @@ describe("A3 the route never passes on an unsafe or failed Descope answer", () =
     expect(response.status).toBe(502);
     expect(await response.text()).not.toContain(REDIRECT_URL);
   });
+
+  it.each([[301], [302], [307], [308]])(
+    "A3 a Descope %i back to its own host is not followed, so the management key is sent once",
+    async (status) => {
+      descopeAnswer = { status, location: "/elsewhere", body: JSON.stringify({ redirectUrl: REDIRECT_URL }) };
+
+      const response = await signIn({ externalAuthReqId: REQ_ID });
+
+      expect(response.status).toBe(502);
+      expect(descopeCalls.map(({ path }) => path)).toEqual([COMPLETE_PATH]);
+    },
+  );
 
   it.each([
     ["javascript:alert(1)"],
