@@ -64,3 +64,31 @@ it("does not navigate or clear a newer sign-in when the route answers after the 
   expect(assign).not.toHaveBeenCalled();
   expect(stored()).toBe(JSON.stringify(newer));
 });
+
+it("aborts and ignores every hand-off started by presses before a re-render when the page is gone", async () => {
+  const first = deferred<Response>();
+  const second = deferred<Response>();
+  const fetchIgnoringAbort = vi
+    .fn<typeof globalThis.fetch>()
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise);
+  vi.stubGlobal("fetch", fetchIgnoringAbort);
+  const { result, unmount } = renderAgentSignIn();
+  store(await signToken({ sub: ADDRESS, exp: inOneHour() }));
+  act(() => result.current.takeSignature());
+  act(() => {
+    result.current.handOff();
+    result.current.handOff();
+  });
+  await waitFor(() => expect(fetchIgnoringAbort).toHaveBeenCalledTimes(2));
+
+  unmount();
+  const newer = await signToken({ sub: ADDRESS, exp: inOneHour(), fresh: true });
+  store(newer);
+  for (const answer of [first, second]) answer.resolve(Response.json({ redirectUrl: "https://client.test/cb" }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(assign).not.toHaveBeenCalled();
+  expect(stored()).toBe(JSON.stringify(newer));
+  expect(fetchIgnoringAbort.mock.calls.map(([, init]) => init?.signal?.aborted)).toEqual([true, true]);
+});
