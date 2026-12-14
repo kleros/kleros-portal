@@ -11,7 +11,8 @@ const answer = (response: Response) =>
     vi.fn<typeof globalThis.fetch>(async () => response),
   );
 
-const handOff = () => requestAgentSignIn({ externalAuthReqId: "req123", atlasToken: "a.b.c" });
+const handOff = () =>
+  requestAgentSignIn({ externalAuthReqId: "req123", atlasToken: "a.b.c", signal: new AbortController().signal });
 
 it("resolves to the route's https redirect", async () => {
   answer(Response.json({ redirectUrl: "https://descope.test/flow?step=consent" }));

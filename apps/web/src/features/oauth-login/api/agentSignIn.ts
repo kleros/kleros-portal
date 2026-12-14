@@ -10,12 +10,15 @@ const Refused = v.object({ error: v.object({ message: v.string() }) });
 export async function requestAgentSignIn({
   externalAuthReqId,
   atlasToken,
+  signal,
 }: {
   externalAuthReqId: string;
   atlasToken: string;
+  signal: AbortSignal;
 }): Promise<string> {
   const response = await fetch("/api/oauth/login", {
     method: "POST",
+    signal,
     headers: { authorization: `Bearer ${atlasToken}`, "content-type": "application/json" },
     body: JSON.stringify({ externalAuthReqId }),
   });

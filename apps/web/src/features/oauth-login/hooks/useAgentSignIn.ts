@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
@@ -23,14 +23,19 @@ export function useAgentSignIn(externalAuthReqId: string) {
   const { address } = useAccount();
   const { signOutOfAtlas } = useSession();
   const [step, setStep] = useState<Step>({ kind: "sign" });
+  const handOffRequest = useRef<AbortController>();
 
   useEffect(() => {
     if (isAuthTokenStored()) signOutOfAtlas();
   }, [signOutOfAtlas]);
 
+  useEffect(() => () => handOffRequest.current?.abort(), []);
+
   const mutation = useMutation({
-    mutationFn: (atlasToken: string) => requestAgentSignIn({ externalAuthReqId, atlasToken }),
-    onSuccess: (redirectUrl) => {
+    mutationFn: ({ atlasToken, signal }: { atlasToken: string; signal: AbortSignal }) =>
+      requestAgentSignIn({ externalAuthReqId, atlasToken, signal }),
+    onSuccess: (redirectUrl, { signal }) => {
+      if (signal.aborted) return;
       clearAuthToken();
       window.location.assign(redirectUrl);
     },
@@ -50,7 +55,8 @@ export function useAgentSignIn(externalAuthReqId: string) {
     handOff: () => {
       if (step.kind !== "continue") return;
       setStep({ kind: "handingOff", address: step.address });
-      mutation.mutate(step.atlasToken);
+      handOffRequest.current = new AbortController();
+      mutation.mutate({ atlasToken: step.atlasToken, signal: handOffRequest.current.signal });
     },
     isHandingOff: step.kind === "handingOff",
     error: step.kind === "sign" ? step.notice : undefined,
