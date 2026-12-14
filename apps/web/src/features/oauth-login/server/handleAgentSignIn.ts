@@ -89,6 +89,7 @@ async function completeExternalAuth(
   try {
     response = await fetch(`${descope.baseUrl}/v1/mgmt/flow/externalauth/complete`, {
       method: "POST",
+      redirect: "manual",
       headers: { authorization: descope.authorization, "content-type": "application/json" },
       body: JSON.stringify({ externalAuthReqId, loginId: address, customClaims: { kleros_address: address } }),
     });
