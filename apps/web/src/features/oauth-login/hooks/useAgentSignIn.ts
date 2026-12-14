@@ -23,13 +23,17 @@ export function useAgentSignIn(externalAuthReqId: string) {
   const { address } = useAccount();
   const { signOutOfAtlas } = useSession();
   const [step, setStep] = useState<Step>({ kind: "sign" });
-  const handOffRequest = useRef<AbortController>();
+  const visit = useRef(new AbortController());
 
   useEffect(() => {
     if (isAuthTokenStored()) signOutOfAtlas();
   }, [signOutOfAtlas]);
 
-  useEffect(() => () => handOffRequest.current?.abort(), []);
+  useEffect(() => {
+    const thisVisit = new AbortController();
+    visit.current = thisVisit;
+    return () => thisVisit.abort();
+  }, []);
 
   const mutation = useMutation({
     mutationFn: ({ atlasToken, signal }: { atlasToken: string; signal: AbortSignal }) =>
@@ -55,8 +59,7 @@ export function useAgentSignIn(externalAuthReqId: string) {
     handOff: () => {
       if (step.kind !== "continue") return;
       setStep({ kind: "handingOff", address: step.address });
-      handOffRequest.current = new AbortController();
-      mutation.mutate({ atlasToken: step.atlasToken, signal: handOffRequest.current.signal });
+      mutation.mutate({ atlasToken: step.atlasToken, signal: visit.current.signal });
     },
     isHandingOff: step.kind === "handingOff",
     error: step.kind === "sign" ? step.notice : undefined,
