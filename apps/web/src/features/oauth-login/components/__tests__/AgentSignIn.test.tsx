@@ -136,3 +136,49 @@ it("says so when the wallet sign-in resolves without storing a token", async () 
   );
   expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
 });
+
+const CONSOLE_METHODS = ["log", "info", "warn", "error", "debug", "trace"] as const;
+
+const spyOnConsole = () => CONSOLE_METHODS.map((method) => vi.spyOn(console, method).mockImplementation(() => {}));
+
+const printed = (spies: ReturnType<typeof spyOnConsole>) =>
+  spies
+    .flatMap((spy) => spy.mock.calls.flat())
+    .map((arg) => (arg instanceof Error ? `${arg.message} ${arg.stack}` : `${String(arg)} ${safeJson(arg)}`))
+    .join("\n");
+
+const safeJson = (value: unknown) => {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return "";
+  }
+};
+
+const fetchThatHangsUntilAborted = () =>
+  vi.fn<typeof globalThis.fetch>(
+    (_url, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      }),
+  );
+
+it("A3 leaving the page while the route call is pending aborts that call without printing the token", async () => {
+  const pending = fetchThatHangsUntilAborted();
+  vi.stubGlobal("fetch", pending);
+  const consoleSpies = spyOnConsole();
+  const { unmount } = renderAgentSignIn();
+
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(pending).toHaveBeenCalledOnce());
+  const signal = pending.mock.calls[0]![1]?.signal;
+  expect(signal).toBeInstanceOf(AbortSignal);
+  expect(signal?.aborted).toBe(false);
+
+  unmount();
+
+  expect(signal?.aborted).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(printed(consoleSpies)).not.toContain(signed);
+});
