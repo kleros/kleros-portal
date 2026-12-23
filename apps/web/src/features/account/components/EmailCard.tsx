@@ -49,22 +49,27 @@ export function EmailCard() {
 
       <div className="border-klerosUIComponentsStroke bg-klerosUIComponentsWhiteBackground rounded-base flex flex-col gap-4 border p-4 sm:p-5">
         {editing ? (
-          <EmailForm
-            initial={email}
-            submitText="Send confirmation"
-            busyText="Sending…"
-            isBusy={change.isPending}
-            error={change.isError ? errorMessage(change.error) : null}
-            onCancel={() => {
-              change.reset();
-              setEditing(false);
-            }}
-            onSubmit={(next) =>
-              change.mutate(next, {
-                onSuccess: () => setEditing(false),
-              })
-            }
-          />
+          <>
+            <p className="text-klerosUIComponentsSecondaryText text-sm leading-5">
+              Your API keys stop working until you confirm the new address.
+            </p>
+            <EmailForm
+              initial={email}
+              submitText="Send confirmation"
+              busyText="Sending…"
+              isBusy={change.isPending}
+              error={change.isError ? errorMessage(change.error) : null}
+              onCancel={() => {
+                change.reset();
+                setEditing(false);
+              }}
+              onSubmit={(next) =>
+                change.mutate(next, {
+                  onSuccess: () => setEditing(false),
+                })
+              }
+            />
+          </>
         ) : (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 flex-col gap-1">

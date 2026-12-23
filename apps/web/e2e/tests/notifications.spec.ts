@@ -227,9 +227,15 @@ test("flow 9: signing out returns to the sign-in prompt", async ({ page, wallet 
   expect(await page.evaluate(() => window.sessionStorage.getItem("authToken"))).toBeNull();
 });
 
-test("API keys is reserved and says it is coming", async ({ page }) => {
-  await page.goto("/api-keys");
-  await expect(page.getByRole("heading", { name: "API keys are coming" })).toBeVisible();
+test("a signed-in user reaches the API keys page from the nav", async ({ page, wallet }) => {
+  await signUp(page, wallet);
+  const link = page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: "API keys" });
+
+  await link.click();
+
+  await expect(page).toHaveURL(/\/api-keys$/);
+  await expect(page.getByRole("heading", { level: 1, name: "API keys", exact: true })).toBeVisible();
+  await expect(link).toHaveAttribute("aria-current", "page");
   await expectAccessible(page, "api keys");
 });
 

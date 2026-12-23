@@ -21,7 +21,7 @@ export function AccountMenu() {
 
   return (
     <div className="flex items-center gap-3">
-      <span className="text-klerosUIComponentsSecondaryText hidden text-sm tabular-nums sm:inline" title={address}>
+      <span className="text-klerosUIComponentsSecondaryText hidden font-mono text-sm sm:inline" title={address}>
         {shortenAddress(address)}
       </span>
       <Button small variant="secondary" text="Sign out" onPress={signOut} />

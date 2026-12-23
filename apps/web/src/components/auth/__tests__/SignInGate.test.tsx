@@ -29,10 +29,15 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 const gate = (
-  <SignInGate>
+  <SignInGate title="Your private settings">
     <h2>Private settings</h2>
   </SignInGate>
 );
+
+it("heads the prompt with the title of the page it guards", () => {
+  render(gate);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Your private settings");
+});
 
 it("asks a disconnected user to connect and opens the wallet picker", async () => {
   wallet.address = undefined;
@@ -51,7 +56,7 @@ it("signs in once and disables the action while the wallet is waiting", async ()
   expect(atlas.authoriseUser).toHaveBeenCalledExactlyOnceWith();
   atlas.isSigningIn = true;
   view.rerender(
-    <SignInGate>
+    <SignInGate title="Your private settings">
       <h2>Private settings</h2>
     </SignInGate>,
   );

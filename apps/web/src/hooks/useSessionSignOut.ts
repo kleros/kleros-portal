@@ -16,6 +16,7 @@ export function useSessionSignOut(resetProvider: () => void) {
     clearAuthToken();
     queryClient.removeQueries({ queryKey: atlasQueryKeys.user });
     queryClient.removeQueries({ queryKey: atlasQueryKeys.allSubscriptions });
+    queryClient.removeQueries({ queryKey: atlasQueryKeys.allApiKeys });
     resetProvider();
   }, [queryClient, resetProvider]);
 
