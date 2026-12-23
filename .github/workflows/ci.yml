@@ -122,16 +122,24 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable
 
-      # Pull requests reuse the last result and test only changed mutants; the nightly run starts clean.
-      - uses: actions/cache@v4
+      # Pull requests start from the newest result of their own runs or of master's nightly run, and test only changed
+      # mutants; the nightly run starts clean. A cache saved on a pull request is visible to that pull request only.
+      - uses: actions/cache/restore@v4
         if: github.event_name == 'pull_request'
         with:
           path: apps/web/reports/stryker-incremental.json
-          key: stryker-${{ github.base_ref }}-${{ github.sha }}
+          key: stryker-${{ github.base_ref }}-${{ github.run_id }}
           restore-keys: stryker-${{ github.base_ref }}-
 
       - name: Mutation tests
         run: yarn test:mutation ${{ github.event_name != 'pull_request' && '--force' || '' }}
+
+      # Saved after a failing score too; cache keys cannot be overwritten, so each run gets its own
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && hashFiles('apps/web/reports/stryker-incremental.json') != '' }}
+        with:
+          path: apps/web/reports/stryker-incremental.json
+          key: stryker-${{ github.base_ref || github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - uses: actions/upload-artifact@v4
         if: always()
