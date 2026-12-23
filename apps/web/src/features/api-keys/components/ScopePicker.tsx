@@ -17,7 +17,7 @@ const STRETCHED_HIT_AREA = "after:absolute after:inset-0 after:content-['']";
 const CHECKBOX_CLASS = cn("text-sm outline-none", STRETCHED_HIT_AREA, BOX_CLASS);
 
 const CARD_CLASS = cn(
-  "border-klerosUIComponentsStroke rounded-base relative flex min-w-0 items-center border px-3 py-2",
+  "border-klerosUIComponentsStroke rounded-base relative flex min-w-0 items-start border px-3 py-2",
   "transition-colors duration-150 hover:border-klerosUIComponentsSecondaryText",
   "has-[[data-selected]]:border-klerosUIComponentsPrimaryBlue has-[[data-selected]]:bg-klerosUIComponentsMediumBlue",
   "has-[[data-focus-visible]]:outline-klerosUIComponentsPrimaryBlue has-[[data-focus-visible]]:outline-2",
@@ -91,7 +91,7 @@ function ScopeGroup({ label, scopes, value, onChange, isDisabled }: ScopeGroupPr
             }
           />
         ) : (
-          <span className="text-sm font-semibold">{label}</span>
+          <span className="pl-7 text-sm font-semibold">{label}</span>
         )}
         <span className="text-klerosUIComponentsSecondaryText text-xs tabular-nums">
           {picked} of {ids.length}
@@ -103,7 +103,7 @@ function ScopeGroup({ label, scopes, value, onChange, isDisabled }: ScopeGroupPr
           onClick={() => setOpen(!open)}
           className="text-klerosUIComponentsPrimaryBlue focus-visible:outline-klerosUIComponentsPrimaryBlue rounded-base ml-auto text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          {open ? "Hide" : "Show"} {label.toLowerCase()}
+          {open ? "Hide" : "Show"} {label}
         </button>
       </div>
       <ul

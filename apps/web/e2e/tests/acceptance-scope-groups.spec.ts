@@ -85,22 +85,22 @@ test("A2: with one Court V2 scope ticked, Court V2 is partly checked and the gro
   await expect(page.getByText(`1 of ${GROUP_SIZE}`)).toBeVisible();
 });
 
-test("A3: Hide court v2 hides the group's scopes and becomes Show court v2, which shows them again", async ({
+test("A3: Hide Court V2 hides the group's scopes and becomes Show Court V2, which shows them again", async ({
   page,
   wallet,
 }) => {
   await openPicker(page, wallet);
   for (const label of COURT_LABELS) await expect(scopeBox(page, label), label).toBeVisible();
 
-  await page.getByRole("button", { name: "Hide court v2" }).click();
-  const show = page.getByRole("button", { name: "Show court v2" });
+  await page.getByRole("button", { name: "Hide Court V2" }).click();
+  const show = page.getByRole("button", { name: "Show Court V2" });
   await expect(show).toBeVisible();
   await expect(show).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("button", { name: "Hide court v2" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hide Court V2" })).toHaveCount(0);
   for (const label of COURT_LABELS) await expect(scopeBox(page, label), label).toBeHidden();
 
   await show.click();
-  const hide = page.getByRole("button", { name: "Hide court v2" });
+  const hide = page.getByRole("button", { name: "Hide Court V2" });
   await expect(hide).toBeVisible();
   await expect(hide).toHaveAttribute("aria-expanded", "true");
   for (const label of COURT_LABELS) await expect(scopeBox(page, label), label).toBeVisible();

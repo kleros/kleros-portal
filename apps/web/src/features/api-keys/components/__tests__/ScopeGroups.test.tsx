@@ -77,9 +77,22 @@ describe("ScopePicker groups", () => {
     const user = userEvent.setup();
     render(<Picker />);
 
-    await user.click(screen.getByRole("button", { name: "Hide court v2" }));
+    await user.click(screen.getByRole("button", { name: "Hide Court V2" }));
 
     expect(screen.getByLabelText(offered[0]!.description)).not.toBeVisible();
-    expect(screen.getByRole("button", { name: "Show court v2" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Show Court V2" })).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("ScopePicker group toggle", () => {
+  it("names the group as its heading reads, with no select-all box for a one-scope group", async () => {
+    const user = userEvent.setup();
+    const single = SCOPES.filter((scope) => scope.scope.startsWith("reality:")).slice(0, 1);
+    render(<ScopePicker scopes={single} value={[]} onChange={() => {}} />);
+
+    expect(screen.queryByRole("checkbox", { name: "Reality" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hide Reality" }));
+
+    expect(screen.getByRole("button", { name: "Show Reality" })).toBeInTheDocument();
   });
 });
