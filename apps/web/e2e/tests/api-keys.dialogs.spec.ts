@@ -73,6 +73,7 @@ test("a second click where Create key was does not close the new secret", async 
   await verifiedUser(page, wallet);
   await fillCreateForm(page, "Double click", [scope.description]);
   const submit = createButton(page);
+  await submit.scrollIntoViewIfNeeded();
   const box = (await submit.boundingBox())!;
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 

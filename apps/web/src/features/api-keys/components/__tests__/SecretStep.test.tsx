@@ -11,7 +11,7 @@ const key = (overrides: Partial<ApiKey> = {}): ApiKey => ({
   id: 7,
   keyPrefix: SECRET.slice(0, 16),
   name: "Deploy server",
-  scopes: ["ipfs:upload:courtv2"],
+  scopes: ["court-v2:evidence:create"],
   createdAt: "2026-12-01T00:00:00.000Z",
   ...overrides,
 });

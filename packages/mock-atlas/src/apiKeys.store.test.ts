@@ -15,7 +15,7 @@ function verifiedStore() {
     lastEmailUpdatedAt: "",
     roles: ["user"],
   });
-  createApiKey(store, ADDRESS, { name: "Production", scopes: ["ipfs:upload:courtv2"] });
+  createApiKey(store, ADDRESS, { name: "Production", scopes: ["court-v2:evidence:create"] });
   return store;
 }
 
@@ -33,7 +33,7 @@ describe("API keys in the store", () => {
 
     reset(store);
     store.users.set(ADDRESS, verifiedStore().users.get(ADDRESS)!);
-    createApiKey(store, ADDRESS, { name: "Again", scopes: ["ipfs:upload:courtv2"] });
+    createApiKey(store, ADDRESS, { name: "Again", scopes: ["court-v2:evidence:create"] });
 
     expect(listApiKeys(store, ADDRESS).map((key) => key.id)).toEqual([1]);
   });
@@ -52,7 +52,7 @@ describe("the order of Atlas's create checks", () => {
   it("refuses bad input with 400 before asking whether the wallet is registered", () => {
     const store = createStore();
 
-    expect(codeOf(() => createApiKey(store, ADDRESS, { name: "bad!", scopes: ["ipfs:upload:courtv2"] }))).toBe(
+    expect(codeOf(() => createApiKey(store, ADDRESS, { name: "bad!", scopes: ["court-v2:evidence:create"] }))).toBe(
       "HttpClientError",
     );
   });
@@ -62,8 +62,8 @@ describe("the order of Atlas's create checks", () => {
   });
 
   it("refuses an unknown scope with 400, not as a scope the account may not grant", () => {
-    expect(codeOf(() => createApiKey(verifiedStore(), ADDRESS, { name: "ok", scopes: ["ipfs:upload:retired"] }))).toBe(
-      "HttpClientError",
-    );
+    expect(
+      codeOf(() => createApiKey(verifiedStore(), ADDRESS, { name: "ok", scopes: ["court-v2:evidence:retired"] })),
+    ).toBe("HttpClientError");
   });
 });

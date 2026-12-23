@@ -19,16 +19,31 @@ const documents = {
 };
 
 const SELF_GRANTABLE = [
-  "ipfs:upload:courtv1",
-  "ipfs:upload:courtv2",
-  "ipfs:upload:foresight",
-  "ipfs:upload:curate",
-  "ipfs:upload:escrow",
-  "ipfs:upload:governor",
-  "ipfs:upload:reality",
-  "ipfs:upload:tokenlist",
+  "court-v1:evidence:create",
+  "court-v1:policy:create",
+  "court-v2:evidence:create",
+  "court-v2:policy:create",
+  "escrow:evidence:create",
+  "escrow:policy:create",
+  "curate:evidence:create",
+  "curate:policy:create",
+  "curate:list-logo:create",
+  "curate:item-image:create",
+  "curate:item-file:create",
+  "foresight:market-image:create",
+  "foresight:market-metadata:create",
+  "reality:policy:create",
+  "governor:policy:create",
+  "token-list:token-logo:create",
+  "token-list:item-file:create",
 ];
-const ADMIN_ONLY = ["ipfs:upload:pohv2", "ipfs:upload:test", "throttle:bypass:ipfs"];
+const ADMIN_ONLY = [
+  "court-v2:generic:create",
+  "poh-v2:photo:create",
+  "token-list:generic:create",
+  "atlas:test-file:create",
+  "atlas:ipfs-throttle:bypass",
+];
 
 type GraphqlResponse = {
   data?: Record<string, unknown> | null;
@@ -109,6 +124,16 @@ describe("selfGrantableScopes (A6)", () => {
 
     expect([...answer].sort()).toEqual([...SELF_GRANTABLE].sort());
     for (const scope of ADMIN_ONLY) expect(answer).not.toContain(scope);
+  });
+
+  it("A4: answers a scope with its Atlas description and leaves out a scope that is not self-grantable", async () => {
+    const answer = await scopes(await verified());
+
+    expect(answer).toContainEqual({
+      scope: "court-v2:evidence:create",
+      description: "Upload evidence files for Court V2",
+    });
+    expect(answer.map((entry) => entry.scope)).not.toContain("court-v2:generic:create");
   });
 
   it("A6: createApiKey grants every scope the query lists, and refuses the admin-only ones", async () => {

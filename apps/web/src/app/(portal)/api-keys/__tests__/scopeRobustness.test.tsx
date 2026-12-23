@@ -45,10 +45,10 @@ interface ListedKey {
   createdAt: string;
 }
 
-const COURTV1 = { scope: "ipfs:upload:courtv1", description: "Upload files to the CourtV1 bucket" };
-const COURTV2 = { scope: "ipfs:upload:courtv2", description: "Upload files to the CourtV2 bucket" };
-const CURATE = { scope: "ipfs:upload:curate", description: "Upload files to the Curate bucket" };
-const ESCROW = { scope: "ipfs:upload:escrow", description: "Upload files to the Escrow bucket" };
+const COURTV1 = { scope: "court-v1:evidence:create", description: "Upload files to the CourtV1 bucket" };
+const COURTV2 = { scope: "court-v2:evidence:create", description: "Upload files to the CourtV2 bucket" };
+const CURATE = { scope: "curate:evidence:create", description: "Upload files to the Curate bucket" };
+const ESCROW = { scope: "escrow:evidence:create", description: "Upload files to the Escrow bucket" };
 
 const FAIL = Symbol("500");
 
@@ -218,7 +218,7 @@ describe("A1: a failed scope query shows the notice and disables Create key, eve
 });
 
 describe("A2: the key is created only with scopes the current answer offers", () => {
-  it("A2: CourtV2 and Curate ticked, a refresh drops CourtV2: the request sends only ipfs:upload:curate", async () => {
+  it("A2: CourtV2 and Curate ticked, a refresh drops CourtV2: the request sends only curate:evidence:create", async () => {
     const { atlas, dialog, user } = await openPicker([COURTV2, CURATE]);
     await user.click(scopeBox(dialog, COURTV2)!);
     await user.click(scopeBox(dialog, CURATE)!);
@@ -364,7 +364,7 @@ describe("A4: each scope pill shows Atlas's description, or the scope id", () =>
     createdAt: "2026-12-01T10:00:00.000Z",
   };
 
-  it("A4: ipfs:upload:courtv2 shows its description and pohv2, not in the answer, shows pohv2; after a failed refresh both show ids", async () => {
+  it("A4: court-v2:evidence:create shows its description and pohv2, not in the answer, shows pohv2; after a failed refresh both show ids", async () => {
     const atlas = serveAtlas([COURTV2, CURATE], [KEY]);
     renderPage();
 

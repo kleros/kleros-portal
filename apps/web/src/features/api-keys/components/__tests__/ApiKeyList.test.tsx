@@ -15,7 +15,7 @@ const key = (overrides: Partial<ApiKey>): ApiKey => ({
   id: 1,
   keyPrefix: "sk_kleros_abcdef",
   name: "Indexer",
-  scopes: ["ipfs:upload:courtv2"],
+  scopes: ["court-v2:evidence:create"],
   createdAt: "2026-12-01T10:00:00.000Z",
   ...overrides,
 });
@@ -130,10 +130,10 @@ describe("ApiKeyList", () => {
   it("A4: a pill shows Atlas's description for a known scope and the id for one the answer lacks", () => {
     renderWithQuery(
       <ApiKeyList
-        keys={[key({ scopes: ["ipfs:upload:courtv2", "pohv2"] })]}
+        keys={[key({ scopes: ["court-v2:evidence:create", "pohv2"] })]}
         descriptions={[
-          { scope: "ipfs:upload:courtv2", description: "Upload files to the CourtV2 bucket" },
-          { scope: "ipfs:upload:curate", description: "Upload files to the Curate bucket" },
+          { scope: "court-v2:evidence:create", description: "Upload files to the CourtV2 bucket" },
+          { scope: "curate:evidence:create", description: "Upload files to the Curate bucket" },
         ]}
       />,
     );

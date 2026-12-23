@@ -1,19 +1,20 @@
 import type { Scope } from "../api/get-scopes";
 
-const groupOf = (scope: string) => scope.split(":").slice(0, 2).join(":");
+const productOf = (scope: string) => scope.split(":")[0]!;
 
-/** The action word of a `resource:action` group, capitalised. */
-export const headingOf = (group: string) => {
-  const action = group.split(":").at(-1)!;
-  return action.charAt(0).toUpperCase() + action.slice(1);
-};
+/** `court-v2` becomes "Court V2". */
+export const headingOf = (product: string) =>
+  product
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 
-/** Splits `scopes` by the `resource:action` of their ids, in the order each group first appears. */
+/** Splits `scopes` by the product that starts their ids, in the order each product first appears. */
 export function groupScopes(scopes: readonly Scope[]): Map<string, Scope[]> {
   const groups = new Map<string, Scope[]>();
   for (const scope of scopes) {
-    const group = groupOf(scope.scope);
-    groups.set(group, [...(groups.get(group) ?? []), scope]);
+    const product = productOf(scope.scope);
+    groups.set(product, [...(groups.get(product) ?? []), scope]);
   }
   return groups;
 }

@@ -89,9 +89,9 @@ test("A1: an answer that adds a new product's scope shows it with the others, an
   wallet,
 }) => {
   const answer: SelfGrantableScope[] = [
-    { scope: "ipfs:upload:courtv2", description: "Upload files to the CourtV2 bucket" },
-    { scope: "ipfs:upload:curate", description: "Upload files to the Curate bucket" },
-    { scope: "ipfs:upload:newproduct", description: "Upload files to the NewProduct bucket" },
+    { scope: "court-v2:evidence:create", description: "Upload files to the CourtV2 bucket" },
+    { scope: "curate:evidence:create", description: "Upload files to the Curate bucket" },
+    { scope: "new-product:evidence:create", description: "Upload files to the NewProduct bucket" },
   ];
   await answerScopeQuery(page, answer);
   await verifiedUser(page, wallet);

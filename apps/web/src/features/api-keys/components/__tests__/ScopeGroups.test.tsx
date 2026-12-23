@@ -8,13 +8,13 @@ import { SCOPES } from "@/test/scopes";
 
 import { ScopePicker } from "../ScopePicker";
 
-const offered = SCOPES;
+const offered = SCOPES.filter((scope) => scope.scope.startsWith("court-v2:"));
 
 function Picker({ initial = [] as string[], onValue = (_: string[]) => {} }) {
   const [value, setValue] = useState(initial);
   return (
     <ScopePicker
-      scopes={SCOPES}
+      scopes={offered}
       value={value}
       onChange={(next) => {
         setValue(next);
@@ -30,13 +30,13 @@ describe("ScopePicker groups", () => {
     let latest: string[] = [];
     render(<Picker onValue={(next) => (latest = next)} />);
 
-    await user.click(screen.getByLabelText("Upload"));
+    await user.click(screen.getByLabelText("Court V2"));
 
     expect([...latest].sort()).toEqual(offered.map((scope) => scope.scope).sort());
     for (const scope of offered) expect(screen.getByLabelText(scope.description)).toBeChecked();
     expect(screen.getByText(`${offered.length} of ${offered.length}`)).toBeInTheDocument();
 
-    await user.click(screen.getByLabelText("Upload"));
+    await user.click(screen.getByLabelText("Court V2"));
 
     expect(latest).toEqual([]);
   });
@@ -44,7 +44,7 @@ describe("ScopePicker groups", () => {
   it("marks the group as partly selected when some of its scopes are", () => {
     render(<Picker initial={[offered[0]!.scope]} />);
 
-    expect(screen.getByLabelText("Upload")).toBePartiallyChecked();
+    expect(screen.getByLabelText("Court V2")).toBePartiallyChecked();
     expect(screen.getByText(`1 of ${offered.length}`)).toBeInTheDocument();
   });
 
@@ -53,7 +53,7 @@ describe("ScopePicker groups", () => {
     let latest: string[] = [];
     render(<Picker initial={["other:scope:x"]} onValue={(next) => (latest = next)} />);
 
-    await user.click(screen.getByLabelText("Upload"));
+    await user.click(screen.getByLabelText("Court V2"));
 
     expect(latest).toContain("other:scope:x");
   });
@@ -68,7 +68,7 @@ describe("ScopePicker groups", () => {
       />,
     );
 
-    await user.click(screen.getByLabelText("Upload"));
+    await user.click(screen.getByLabelText("Court V2"));
 
     expect(latest).toEqual(["other:scope:x"]);
   });
@@ -77,9 +77,9 @@ describe("ScopePicker groups", () => {
     const user = userEvent.setup();
     render(<Picker />);
 
-    await user.click(screen.getByRole("button", { name: "Hide upload" }));
+    await user.click(screen.getByRole("button", { name: "Hide court v2" }));
 
     expect(screen.getByLabelText(offered[0]!.description)).not.toBeVisible();
-    expect(screen.getByRole("button", { name: "Show upload" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Show court v2" })).toHaveAttribute("aria-expanded", "false");
   });
 });

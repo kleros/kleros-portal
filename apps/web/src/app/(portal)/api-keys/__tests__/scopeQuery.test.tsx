@@ -38,17 +38,17 @@ interface SelfGrantableScope {
 }
 
 const ATLAS_CATALOG: SelfGrantableScope[] = [
-  { scope: "ipfs:upload:courtv1", description: "Upload files to the CourtV1 bucket" },
-  { scope: "ipfs:upload:courtv2", description: "Upload files to the CourtV2 bucket" },
-  { scope: "ipfs:upload:foresight", description: "Upload files to the Foresight bucket" },
-  { scope: "ipfs:upload:pohv2", description: "Upload files to the ProofOfHumanity bucket" },
-  { scope: "ipfs:upload:curate", description: "Upload files to the Curate bucket" },
-  { scope: "ipfs:upload:escrow", description: "Upload files to the Escrow bucket" },
-  { scope: "ipfs:upload:governor", description: "Upload files to the Governor bucket" },
-  { scope: "ipfs:upload:reality", description: "Upload files to the Reality bucket" },
-  { scope: "ipfs:upload:tokenlist", description: "Upload files to the TokenList bucket" },
-  { scope: "ipfs:upload:test", description: "Upload files to the Test bucket" },
-  { scope: "throttle:bypass:ipfs", description: "Skip the IPFS upload throttler" },
+  { scope: "court-v1:evidence:create", description: "Upload files to the CourtV1 bucket" },
+  { scope: "court-v2:evidence:create", description: "Upload files to the CourtV2 bucket" },
+  { scope: "foresight:market-image:create", description: "Upload files to the Foresight bucket" },
+  { scope: "poh-v2:photo:create", description: "Upload files to the ProofOfHumanity bucket" },
+  { scope: "curate:evidence:create", description: "Upload files to the Curate bucket" },
+  { scope: "escrow:evidence:create", description: "Upload files to the Escrow bucket" },
+  { scope: "governor:policy:create", description: "Upload files to the Governor bucket" },
+  { scope: "reality:policy:create", description: "Upload files to the Reality bucket" },
+  { scope: "token-list:token-logo:create", description: "Upload files to the TokenList bucket" },
+  { scope: "atlas:test-file:create", description: "Upload files to the Test bucket" },
+  { scope: "atlas:ipfs-throttle:bypass", description: "Skip the IPFS upload throttler" },
 ];
 
 const OLD_LABELS = [
@@ -67,7 +67,7 @@ const OLD_LABELS = [
 
 const COURTV2 = ATLAS_CATALOG[1]!;
 const CURATE = ATLAS_CATALOG[4]!;
-const NEW_PRODUCT = { scope: "ipfs:upload:newproduct", description: "Upload files to the NewProduct bucket" };
+const NEW_PRODUCT = { scope: "new-product:evidence:create", description: "Upload files to the NewProduct bucket" };
 
 const refusal = (code: string, status: number) =>
   Response.json(
@@ -187,8 +187,6 @@ function scopesUnderHeading(dialog: HTMLElement, heading: string, scopes: SelfGr
     });
 }
 
-const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
-
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(SESSION_NOW);
@@ -233,31 +231,34 @@ describe("A1: the picker shows exactly the scopes selfGrantableScopes returns", 
   });
 });
 
-describe("A3: groups come from the scope grammar resource:action:qualifier", () => {
+describe("A3: groups come from the product that starts the scope id", () => {
   const scopes = [
-    { scope: "ipfs:upload:courtv1", description: "Send court one files" },
-    { scope: "ipfs:upload:curate", description: "Send curated list files" },
-    { scope: "disputes:create:x", description: "Open a dispute" },
+    { scope: "court-v1:evidence:create", description: "Send court one files" },
+    { scope: "token-list:token-logo:create", description: "Send token logos" },
+    { scope: "court-v1:policy:create", description: "Send court one policies" },
   ];
 
-  it("A3: ipfs:upload scopes share a group headed Upload; disputes:create:x is alone under Create", async () => {
+  it("A3: scopes of one product share a group headed by its name, and another product has its own", async () => {
     const { dialog } = await openPicker(scopes);
 
-    expect(scopesUnderHeading(dialog, "Upload", scopes)).toContainEqual(["ipfs:upload:courtv1", "ipfs:upload:curate"]);
-    expect(scopesUnderHeading(dialog, "Create", scopes)).toContainEqual(["disputes:create:x"]);
+    expect(scopesUnderHeading(dialog, "Court V1", scopes)).toContainEqual([
+      "court-v1:evidence:create",
+      "court-v1:policy:create",
+    ]);
+    expect(scopesUnderHeading(dialog, "Token List", scopes)).toContainEqual(["token-list:token-logo:create"]);
   });
 });
 
 describe("A4: each scope's text is Atlas's description", () => {
   it("A4: shows a description verbatim, and the scope id when the description is empty", async () => {
-    const answer = [COURTV2, { scope: "ipfs:upload:curate", description: "" }];
+    const answer = [COURTV2, { scope: "curate:evidence:create", description: "" }];
 
     const { dialog } = await openPicker(answer);
 
     expect(within(dialog).getByRole("checkbox", { name: standalone(COURTV2.description) })).toBeInTheDocument();
     expect(within(dialog).getAllByText(standalone(COURTV2.description))).not.toEqual([]);
-    expect(within(dialog).getByRole("checkbox", { name: standalone("ipfs:upload:curate") })).toBeInTheDocument();
-    expect(within(dialog).getAllByText(standalone("ipfs:upload:curate"))).not.toEqual([]);
+    expect(within(dialog).getByRole("checkbox", { name: standalone("curate:evidence:create") })).toBeInTheDocument();
+    expect(within(dialog).getAllByText(standalone("curate:evidence:create"))).not.toEqual([]);
     expect(within(dialog).queryByText(/Court V2 uploads/)).toBeNull();
   });
 });
@@ -302,26 +303,26 @@ describe("D6: the secret step has no upload command", () => {
 });
 
 describe("A1, A3, A4 over generated answers", () => {
-  const RESOURCES = ["ipfs", "disputes", "evidence", "ledger"];
-  const ACTIONS = ["upload", "pin", "relay", "archive"];
+  const PRODUCTS = { "court-v2": "Court V2", "token-list": "Token List", escrow: "Escrow", curate: "Curate" };
+  const RESOURCES = ["evidence", "policy", "list-logo", "generic"];
   const answers = fc
     .uniqueArray(
       fc.record({
+        product: fc.constantFrom(...Object.keys(PRODUCTS)),
         resource: fc.constantFrom(...RESOURCES),
-        action: fc.constantFrom(...ACTIONS),
         qualifier: fc.stringMatching(/^[a-z][a-z0-9]{0,7}$/),
         described: fc.boolean(),
       }),
-      { minLength: 1, maxLength: 6, selector: (entry) => `${entry.resource}:${entry.action}:${entry.qualifier}` },
+      { minLength: 1, maxLength: 6, selector: (entry) => `${entry.product}:${entry.resource}:${entry.qualifier}` },
     )
     .map((entries) =>
       entries.map((entry, index) => ({
-        scope: `${entry.resource}:${entry.action}:${entry.qualifier}`,
+        scope: `${entry.product}:${entry.resource}:${entry.qualifier}`,
         description: entry.described ? `lets the key do task ${index} now` : "",
       })),
     );
 
-  it("A1, A3, A4: every scope shows once by its text, grouped under its capitalised action, and nothing more is granted", async () => {
+  it("A1, A3, A4: every scope shows once by its text, grouped under its product, and nothing more is granted", async () => {
     await fc.assert(
       fc.asyncProperty(answers, async (answer) => {
         cleanup();
@@ -335,12 +336,12 @@ describe("A1, A3, A4 over generated answers", () => {
           }
           const groups = new Map<string, string[]>();
           for (const entry of answer) {
-            const group = entry.scope.split(":").slice(0, 2).join(":");
-            groups.set(group, [...(groups.get(group) ?? []), entry.scope].sort());
+            const product = entry.scope.split(":")[0]!;
+            groups.set(product, [...(groups.get(product) ?? []), entry.scope].sort());
           }
-          for (const [group, members] of groups) {
-            const heading = capitalised(group.split(":")[1]!);
-            expect(scopesUnderHeading(dialog, heading, answer), group).toContainEqual(members);
+          for (const [product, members] of groups) {
+            const heading = PRODUCTS[product as keyof typeof PRODUCTS];
+            expect(scopesUnderHeading(dialog, heading, answer), product).toContainEqual(members);
           }
           expect(await grantEverything(dialog, user, created)).toEqual(answer.map((entry) => entry.scope).sort());
         } finally {

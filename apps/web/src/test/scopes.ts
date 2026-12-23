@@ -1,12 +1,13 @@
 import type { Scope } from "@/features/api-keys/api/get-scopes";
 
 export const SCOPES: Scope[] = [
-  { scope: "ipfs:upload:courtv1", description: "Upload files to the CourtV1 bucket" },
-  { scope: "ipfs:upload:courtv2", description: "Upload files to the CourtV2 bucket" },
-  { scope: "ipfs:upload:foresight", description: "Upload files to the Foresight bucket" },
-  { scope: "ipfs:upload:curate", description: "Upload files to the Curate bucket" },
-  { scope: "ipfs:upload:escrow", description: "Upload files to the Escrow bucket" },
-  { scope: "ipfs:upload:governor", description: "Upload files to the Governor bucket" },
-  { scope: "ipfs:upload:reality", description: "Upload files to the Reality bucket" },
-  { scope: "ipfs:upload:tokenlist", description: "Upload files to the TokenList bucket" },
+  { scope: "court-v1:evidence:create", description: "Upload evidence files for Court V1" },
+  { scope: "court-v2:evidence:create", description: "Upload evidence files for Court V2" },
+  { scope: "court-v2:policy:create", description: "Upload policy files for Court V2" },
+  { scope: "foresight:market-image:create", description: "Upload market image files for Foresight" },
+  { scope: "curate:evidence:create", description: "Upload evidence files for Curate" },
+  { scope: "escrow:evidence:create", description: "Upload evidence files for Escrow" },
+  { scope: "governor:policy:create", description: "Upload policy files for Governor" },
+  { scope: "reality:policy:create", description: "Upload policy files for Reality" },
+  { scope: "token-list:token-logo:create", description: "Upload token logo files for Token List" },
 ];

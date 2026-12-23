@@ -205,12 +205,12 @@ test("A5: an unconfirmed email is told to confirm it, with a link to the email f
 
 test("A5: a scope Atlas will not let the user grant gets its own message", async ({ page, wallet }) => {
   await verifiedUser(page, wallet);
-  const picked = GRANTABLE.find((entry) => entry.scope === "ipfs:upload:courtv2")!;
+  const picked = GRANTABLE.find((entry) => entry.scope === "court-v2:evidence:create")!;
   // The picker never offers a scope Atlas refuses, so the request is edited on its way to mock-atlas.
   await page.route("**/graphql", async (route) => {
     const body = route.request().postData() ?? "";
     if (!body.includes("createApiKey")) return route.continue();
-    await route.continue({ postData: body.replaceAll(picked.scope, "ipfs:upload:pohv2") });
+    await route.continue({ postData: body.replaceAll(picked.scope, "poh-v2:photo:create") });
   });
   await fillCreateForm(page, "Deploy key", [picked.description]);
   const before = await page.evaluate(() => document.body.innerText);

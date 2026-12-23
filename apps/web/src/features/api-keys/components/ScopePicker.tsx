@@ -38,7 +38,7 @@ interface ScopePickerProps {
   errorId?: string;
 }
 
-/** Offers each of `scopes` as a checkbox, grouped by `resource:action`. */
+/** Offers each of `scopes` as a checkbox, grouped by product. */
 export function ScopePicker({ scopes, value, onChange, isDisabled, errorId }: ScopePickerProps) {
   const groups = groupScopes(scopes);
 

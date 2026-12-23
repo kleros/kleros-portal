@@ -32,22 +32,22 @@ describe("ScopePicker, given a list", () => {
     expect(screen.getByLabelText("release:publish:alpha")).toBeEnabled();
   });
 
-  it("groups scopes by resource and action, headed by the capitalised action word", () => {
+  it("groups scopes by product, headed by the product name", () => {
     render(
       <ScopePicker
         scopes={[
-          { scope: "ipfs:upload:courtv1", description: "One" },
-          { scope: "ipfs:upload:curate", description: "Two" },
-          { scope: "disputes:create:x", description: "Three" },
+          { scope: "court-v2:evidence:create", description: "One" },
+          { scope: "court-v2:policy:create", description: "Two" },
+          { scope: "token-list:token-logo:create", description: "Three" },
         ]}
         value={[]}
         onChange={() => {}}
       />,
     );
 
-    expect(screen.getByLabelText("Upload")).toBeInTheDocument();
+    expect(screen.getByLabelText("Court V2")).toBeInTheDocument();
     expect(screen.getByText("0 of 2")).toBeInTheDocument();
-    expect(screen.getByText("Create")).toBeInTheDocument();
+    expect(screen.getByText("Token List")).toBeInTheDocument();
     expect(screen.getByText("0 of 1")).toBeInTheDocument();
   });
 
@@ -70,7 +70,7 @@ describe("ScopePicker, given a list", () => {
     const onChange = vi.fn();
     render(<ScopePicker scopes={releaseScopes} value={["archive:read:logs"]} onChange={onChange} />);
 
-    await userEvent.setup().click(screen.getByLabelText("Publish"));
+    await userEvent.setup().click(screen.getByLabelText("Release"));
 
     expect(onChange).toHaveBeenCalledWith(["archive:read:logs", "release:publish:alpha", "release:publish:beta"]);
   });

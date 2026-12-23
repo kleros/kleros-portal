@@ -103,7 +103,7 @@ describe("createApiKey (A8)", () => {
   it("A8: returns a sk_kleros_ secret once, with its first 16 characters as the prefix", async () => {
     const { token } = await verified();
 
-    const body = await create(token, { name: "Production", scopes: ["ipfs:upload:courtv2"] });
+    const body = await create(token, { name: "Production", scopes: ["court-v2:evidence:create"] });
 
     expect(body.errors).toBeUndefined();
     const created = body.data?.createApiKey as CreatedKey;
@@ -112,7 +112,7 @@ describe("createApiKey (A8)", () => {
       id: expect.any(Number),
       keyPrefix: created.apiKey.slice(0, 16),
       name: "Production",
-      scopes: ["ipfs:upload:courtv2"],
+      scopes: ["court-v2:evidence:create"],
       createdAt: expect.any(String),
     });
     expect(Number.isNaN(Date.parse(created.createdAt))).toBe(false);
@@ -121,15 +121,18 @@ describe("createApiKey (A8)", () => {
   it("A8: stores the scopes lowercased and without duplicates", async () => {
     const { token } = await verified();
 
-    const body = await create(token, { name: "Mixed case", scopes: ["IPFS:UPLOAD:COURTV2", "ipfs:upload:courtv2"] });
+    const body = await create(token, {
+      name: "Mixed case",
+      scopes: ["COURT-V2:EVIDENCE:CREATE", "court-v2:evidence:create"],
+    });
 
-    expect((body.data?.createApiKey as CreatedKey).scopes).toEqual(["ipfs:upload:courtv2"]);
+    expect((body.data?.createApiKey as CreatedKey).scopes).toEqual(["court-v2:evidence:create"]);
   });
 
   it("A8: refuses a wallet that never registered with RegistrationRequiredError", async () => {
     const { token } = await signedIn();
 
-    const body = await create(token, { name: "Production", scopes: ["ipfs:upload:courtv2"] });
+    const body = await create(token, { name: "Production", scopes: ["court-v2:evidence:create"] });
 
     expect(body.errors?.[0]).toMatchObject({
       message: "Registration is required before managing API keys",
@@ -140,7 +143,7 @@ describe("createApiKey (A8)", () => {
   it("A8: refuses an unconfirmed email with EmailVerificationRequiredError", async () => {
     const { token } = await registered();
 
-    const body = await create(token, { name: "Production", scopes: ["ipfs:upload:courtv2"] });
+    const body = await create(token, { name: "Production", scopes: ["court-v2:evidence:create"] });
 
     expect(body.errors?.[0]).toMatchObject({
       message: "A verified email is required before creating API keys",
@@ -149,7 +152,7 @@ describe("createApiKey (A8)", () => {
     expect(await list(token)).toEqual([]);
   });
 
-  it.each(["ipfs:upload:pohv2", "ipfs:upload:test", "throttle:bypass:ipfs"])(
+  it.each(["court-v2:generic:create", "poh-v2:photo:create", "atlas:test-file:create", "atlas:ipfs-throttle:bypass"])(
     "A8: refuses the catalog scope %s, which is not self-grantable, with ScopeNotSelfGrantableError",
     async (scope) => {
       const { token } = await verified();
@@ -165,14 +168,14 @@ describe("createApiKey (A8)", () => {
   );
 
   it.each([
-    "ipfs:upload:courtv1",
-    "ipfs:upload:courtv2",
-    "ipfs:upload:foresight",
-    "ipfs:upload:curate",
-    "ipfs:upload:escrow",
-    "ipfs:upload:governor",
-    "ipfs:upload:reality",
-    "ipfs:upload:tokenlist",
+    "court-v1:evidence:create",
+    "court-v2:evidence:create",
+    "foresight:market-image:create",
+    "curate:evidence:create",
+    "escrow:evidence:create",
+    "governor:policy:create",
+    "reality:policy:create",
+    "token-list:token-logo:create",
   ])("A8: accepts the self-grantable scope %s", async (scope) => {
     const { token } = await verified();
 
@@ -185,21 +188,21 @@ describe("createApiKey (A8)", () => {
   it("A8: refuses a scope outside the catalog with a 400", async () => {
     const { token } = await verified();
 
-    expectRefusedWith(await create(token, { name: "Production", scopes: ["ipfs:delete:courtv2"] }), 400);
+    expectRefusedWith(await create(token, { name: "Production", scopes: ["court-v2:evidence:delete"] }), 400);
     expect(await list(token)).toEqual([]);
   });
 
   it("A8: refuses a name of 26 characters with a 400", async () => {
     const { token } = await verified();
 
-    expectRefusedWith(await create(token, { name: "a".repeat(26), scopes: ["ipfs:upload:courtv2"] }), 400);
+    expectRefusedWith(await create(token, { name: "a".repeat(26), scopes: ["court-v2:evidence:create"] }), 400);
     expect(await list(token)).toEqual([]);
   });
 
   it("A8: accepts a name of 25 characters", async () => {
     const { token } = await verified();
 
-    const body = await create(token, { name: "a".repeat(25), scopes: ["ipfs:upload:courtv2"] });
+    const body = await create(token, { name: "a".repeat(25), scopes: ["court-v2:evidence:create"] });
 
     expect((body.data?.createApiKey as CreatedKey).name).toBe("a".repeat(25));
   });
@@ -211,7 +214,7 @@ describe("createApiKey (A8)", () => {
   ])("A8: refuses a name with %s with a 400", async (_label, name) => {
     const { token } = await verified();
 
-    expectRefusedWith(await create(token, { name, scopes: ["ipfs:upload:courtv2"] }), 400);
+    expectRefusedWith(await create(token, { name, scopes: ["court-v2:evidence:create"] }), 400);
     expect(await list(token)).toEqual([]);
   });
 
@@ -222,14 +225,14 @@ describe("createApiKey (A8)", () => {
   ])("A8: accepts a name of %s", async (_label, name) => {
     const { token } = await verified();
 
-    const body = await create(token, { name, scopes: ["ipfs:upload:courtv2"] });
+    const body = await create(token, { name, scopes: ["court-v2:evidence:create"] });
 
     expect(body.errors).toBeUndefined();
     expect((body.data?.createApiKey as CreatedKey).name).toBe(name);
   });
 
   it("A8: refuses a request without a token with NoTokenProvidedError", async () => {
-    const body = await gql(documents.create, { input: { name: "Production", scopes: ["ipfs:upload:courtv2"] } });
+    const body = await gql(documents.create, { input: { name: "Production", scopes: ["court-v2:evidence:create"] } });
 
     expect(body.errors?.[0]).toMatchObject({
       message: "An Auth token must be provided",
@@ -241,10 +244,11 @@ describe("createApiKey (A8)", () => {
 describe("apiKeys (A8)", () => {
   it("A8: lists the caller's keys without their secrets", async () => {
     const { token } = await verified();
-    const first = (await create(token, { name: "First", scopes: ["ipfs:upload:courtv2"] })).data
+    const first = (await create(token, { name: "First", scopes: ["court-v2:evidence:create"] })).data
       ?.createApiKey as CreatedKey;
-    const second = (await create(token, { name: "Second", scopes: ["ipfs:upload:foresight", "ipfs:upload:curate"] }))
-      .data?.createApiKey as CreatedKey;
+    const second = (
+      await create(token, { name: "Second", scopes: ["foresight:market-image:create", "curate:evidence:create"] })
+    ).data?.createApiKey as CreatedKey;
 
     const keys = await list(token);
 
@@ -256,7 +260,7 @@ describe("apiKeys (A8)", () => {
 
   it("A8: leaves out keys that belong to another account", async () => {
     const owner = await verified();
-    await create(owner.token, { name: "Owner", scopes: ["ipfs:upload:courtv2"] });
+    await create(owner.token, { name: "Owner", scopes: ["court-v2:evidence:create"] });
     const other = await verified();
 
     expect(await list(owner.token)).toHaveLength(1);
@@ -286,9 +290,9 @@ describe("apiKeys (A8)", () => {
 describe("revokeApiKey (A8)", () => {
   it("A8: revokes the caller's key, which leaves the list", async () => {
     const { token } = await verified();
-    const kept = (await create(token, { name: "Kept", scopes: ["ipfs:upload:courtv2"] })).data
+    const kept = (await create(token, { name: "Kept", scopes: ["court-v2:evidence:create"] })).data
       ?.createApiKey as CreatedKey;
-    const revoked = (await create(token, { name: "Revoked", scopes: ["ipfs:upload:courtv2"] })).data
+    const revoked = (await create(token, { name: "Revoked", scopes: ["court-v2:evidence:create"] })).data
       ?.createApiKey as CreatedKey;
 
     const body = await gql(documents.revoke, { id: revoked.id }, token);
@@ -299,7 +303,7 @@ describe("revokeApiKey (A8)", () => {
 
   it("A8: refuses another account's key and a missing one alike, with ApiKeyNotFoundError", async () => {
     const owner = await verified();
-    const foreign = (await create(owner.token, { name: "Owner", scopes: ["ipfs:upload:courtv2"] })).data
+    const foreign = (await create(owner.token, { name: "Owner", scopes: ["court-v2:evidence:create"] })).data
       ?.createApiKey as CreatedKey;
     const other = await verified();
     const missingId = foreign.id + 1000;
@@ -320,7 +324,7 @@ describe("revokeApiKey (A8)", () => {
 
   it("A8: refuses a key that is already revoked with ApiKeyNotFoundError", async () => {
     const { token } = await verified();
-    const { id } = (await create(token, { name: "Production", scopes: ["ipfs:upload:courtv2"] })).data
+    const { id } = (await create(token, { name: "Production", scopes: ["court-v2:evidence:create"] })).data
       ?.createApiKey as CreatedKey;
     await gql(documents.revoke, { id }, token);
 
