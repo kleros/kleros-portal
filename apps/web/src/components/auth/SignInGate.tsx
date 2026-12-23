@@ -25,7 +25,7 @@ export function SignInGate({ title, children }: SignInGateProps) {
   const { isVerified } = useAtlasProvider();
 
   if (address && isVerified) return children;
-  return <SignInStep title="Your Kleros emails, in one place" />;
+  return <SignInStep title={title} />;
 }
 
 /** Connect, then sign in to Atlas. `onSigned` runs when the sign-in resolves; `notice` shows until a newer error. */

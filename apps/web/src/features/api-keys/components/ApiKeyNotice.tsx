@@ -50,7 +50,7 @@ interface ApiKeyNoticeProps {
 /** Why keys cannot be managed right now, and the next step. */
 export function ApiKeyNotice({ problem, retry, reference }: ApiKeyNoticeProps) {
   const { title, body, link } = COPY[problem];
-  const signOut = useContext(SessionContext);
+  const signOut = useContext(SessionContext)?.signOut;
 
   return (
     <div
