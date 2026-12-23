@@ -136,5 +136,6 @@ test("A2: a group is headed by its product slug, split on dashes and capitalised
   for (const heading of ["Court V1", "Court V2", "Token List", "Escrow", "Foresight"])
     await expect(page.getByText(heading, { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Upload", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Uploads", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: "All uploads" })).toHaveCount(0);
 });

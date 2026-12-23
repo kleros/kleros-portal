@@ -27,6 +27,20 @@ describe("groupScopes", () => {
     expect([...groups.keys()]).toEqual(["curate"]);
   });
 
+  it("A1: puts scopes of two products in two groups", () => {
+    const groups = groupScopes([scope("court-v1:evidence:create"), scope("escrow:evidence:create")]);
+
+    expect([...groups.keys()]).toEqual(["court-v1", "escrow"]);
+    expect(groups.get("escrow")).toHaveLength(1);
+  });
+
+  it("A1: keeps the order Atlas answered in, within and across products", () => {
+    const groups = groupScopes([scope("b:two:z"), scope("a:one:y"), scope("b:one:a")]);
+
+    expect([...groups.keys()]).toEqual(["b", "a"]);
+    expect(groups.get("b")!.map((entry) => entry.scope)).toEqual(["b:two:z", "b:one:a"]);
+  });
+
   it("returns no group for no scopes", () => {
     expect(groupScopes([]).size).toBe(0);
   });
@@ -43,5 +57,10 @@ describe("headingOf", () => {
     ["escrow", "Escrow"],
   ])("A2: heads the product %s with %s", (product, heading) => {
     expect(headingOf(product)).toBe(heading);
+  });
+
+  it("A2: capitalises only the first letter of each part", () => {
+    expect(headingOf("token-list-v2")).toBe("Token List V2");
+    expect(headingOf("ipfs")).toBe("Ipfs");
   });
 });
