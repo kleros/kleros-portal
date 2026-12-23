@@ -5,4 +5,6 @@ export const atlasQueryKeys = {
   topics: ["notificationTopics"] as const,
   subscriptions: (address: string | undefined) => ["notificationSubscriptions", address?.toLowerCase()] as const,
   allSubscriptions: ["notificationSubscriptions"] as const,
+  apiKeys: (address: string | undefined) => ["apiKeys", address?.toLowerCase()] as const,
+  allApiKeys: ["apiKeys"] as const,
 };

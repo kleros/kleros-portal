@@ -109,7 +109,7 @@ function Harness() {
     <QueryClientProvider client={queryClient}>
       <SessionContext.Provider value={() => {}}>
         <Shell>
-          <SignInGate>
+          <SignInGate title="Your Kleros emails, in one place">
             <NotificationSettings
               requestedProduct={params.get("product") ?? undefined}
               noUser={<AddEmail />}

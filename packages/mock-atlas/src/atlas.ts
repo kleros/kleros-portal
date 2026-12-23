@@ -3,7 +3,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Hex } from "viem";
 import { generateSiweNonce } from "viem/siwe";
 
+import { createApiKey, listApiKeys, revokeApiKey } from "./apiKeys";
 import { authenticate, login } from "./auth";
+import { selfGrantableScopes } from "./catalog";
 import { isValidEmail } from "./email";
 import {
   enumInput,
@@ -38,7 +40,15 @@ const wireRows = (rows: { product: SignupProduct; topic: NotificationTopic }[]) 
     topic: enumName(NotificationTopic, row.topic),
   }));
 const missingUser = () => new GraphqlError("User not found", "UserNotFoundError", 404);
-const publicFields = new Set(["notificationTopics", "isSubscribed", "nonce", "login", "roles", "confirmEmail"]);
+const publicFields = new Set([
+  "notificationTopics",
+  "isSubscribed",
+  "nonce",
+  "login",
+  "roles",
+  "confirmEmail",
+  "selfGrantableScopes",
+]);
 
 const prepare = (field: Field, variables: Record<string, unknown>) => {
   const input = (arg: string, path: (string | number)[] = []) => inputAt(field, arg, variables, path);
@@ -175,6 +185,14 @@ const resolve = async (store: Store, field: Field, prepared: ReturnType<typeof p
       }
       return true;
     }
+    case "selfGrantableScopes":
+      return projectFields(selfGrantableScopes(), field.fields);
+    case "apiKeys":
+      return projectFields(listApiKeys(store, address!), field.fields);
+    case "createApiKey":
+      return projectFields(createApiKey(store, address!, args.input), field.fields);
+    case "revokeApiKey":
+      return revokeApiKey(store, address!, args.id);
     default:
       throw new GraphqlError(`mock-atlas: unhandled field ${field.name}`);
   }
