@@ -12,6 +12,7 @@ import { data } from "@/test/network";
 import { renderWithQuery } from "@/test/render";
 
 import { AccountMenu } from "../../wallet/AccountMenu";
+import { useSession } from "../SessionContext";
 import Web3Providers from "../Web3Providers";
 
 vi.mock("@/lib/web3/appkit", () => ({ getAppKit: vi.fn() }));
@@ -72,6 +73,43 @@ it("requires a new signature after signing out and reconnecting the same wallet"
   });
   await waitFor(() => expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible());
   expect(screen.getByText("Signature required")).toBeVisible();
+  expect(sessionStorage.getItem("authToken")).toBeNull();
+  expect(client.getQueryData(atlasQueryKeys.user)).toBeUndefined();
+  expect(client.getQueryData(atlasQueryKeys.subscriptions(ADDRESS))).toBeUndefined();
+});
+
+function SignOutOfAtlas() {
+  const { signOutOfAtlas } = useSession();
+  return <button onClick={signOutOfAtlas}>Sign out of Atlas</button>;
+}
+
+it("signing out of Atlas keeps the wallet connected and requires a new signature", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(SESSION_NOW);
+  await storeSession();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async () => data({ user: null })),
+  );
+  const { client } = renderWithQuery(
+    <Web3Providers>
+      <AccountMenu />
+      <SessionStatus />
+      <SignOutOfAtlas />
+    </Web3Providers>,
+  );
+  await act(async () => {
+    await connect(wagmiConfig, { connector: wagmiConfig.connectors[0]! });
+  });
+  await waitFor(() => expect(screen.getByText("Verified")).toBeVisible());
+  client.setQueryData(atlasQueryKeys.subscriptions(ADDRESS), [
+    { product: "CourtV2", topic: "JurorDraw", enabled: true },
+  ]);
+
+  await userEvent.click(screen.getByRole("button", { name: "Sign out of Atlas" }));
+
+  await waitFor(() => expect(screen.getByText("Signature required")).toBeVisible());
+  expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
   expect(sessionStorage.getItem("authToken")).toBeNull();
   expect(client.getQueryData(atlasQueryKeys.user)).toBeUndefined();
   expect(client.getQueryData(atlasQueryKeys.subscriptions(ADDRESS))).toBeUndefined();

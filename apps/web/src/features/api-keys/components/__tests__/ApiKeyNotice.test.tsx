@@ -26,7 +26,7 @@ const COPY: Array<[ListProblem, string, string]> = [
 
 const renderNotice = (problem: ListProblem, retry?: () => void, signOut?: () => void) =>
   render(
-    <SessionContext.Provider value={signOut ?? null}>
+    <SessionContext.Provider value={signOut ? { signOut, signOutOfAtlas: vi.fn() } : null}>
       <ApiKeyNotice problem={problem} retry={retry} />
     </SessionContext.Provider>,
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { AtlasProvider } from "@kleros/kleros-app";
 import { WagmiProvider } from "wagmi";
@@ -19,13 +19,14 @@ import { SessionContext } from "./SessionContext";
 export default function Web3Providers({ children }: { children: ReactNode }) {
   getAppKit();
   const [session, setSession] = useState(0);
-  const signOut = useSessionSignOut(() => setSession((value) => value + 1));
+  const remountAtlas = useCallback(() => setSession((value) => value + 1), []);
+  const sessionControls = useSessionSignOut(remountAtlas);
 
   useEffect(installTestWallet, []);
 
   return (
     <WagmiProvider config={wagmiConfig}>
-      <SessionContext.Provider value={signOut}>
+      <SessionContext.Provider value={sessionControls}>
         <AtlasProvider key={session} config={{ uri: env.ATLAS_URI, signupProduct: SIGNUP_PRODUCT, wagmiConfig }}>
           {children}
         </AtlasProvider>

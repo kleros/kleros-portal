@@ -22,14 +22,21 @@ interface SignInGateProps {
 /** Renders `children` once the connected wallet has signed in to Atlas; until then, the next step. */
 export function SignInGate({ title, children }: SignInGateProps) {
   const { address } = useAccount();
-  const { isVerified, isSigningIn, authoriseUser } = useAtlasProvider();
-  const [error, setError] = useState<string | null>(null);
+  const { isVerified } = useAtlasProvider();
 
   if (address && isVerified) return children;
+  return <SignInStep title={title} />;
+}
+
+/** Connect, then sign in to Atlas. `onSigned` runs when the sign-in resolves; `notice` shows until a newer error. */
+export function SignInStep({ title, onSigned, notice }: { title: string; onSigned?: () => void; notice?: string }) {
+  const { address } = useAccount();
+  const { isSigningIn, authoriseUser } = useAtlasProvider();
+  const [error, setError] = useState<string | null>(null);
 
   const signIn = () => {
     setError(null);
-    authoriseUser().catch((cause: unknown) => {
+    authoriseUser().then(onSigned, (cause: unknown) => {
       if (isRejection(cause)) return setError("You declined the signature in your wallet.");
       // Atlas's messages ("Error fetching nonce") are not written for people; keep them for support
       console.error("Sign-in failed:", atlasErrorMessage(cause));
@@ -60,7 +67,7 @@ export function SignInGate({ title, children }: SignInGateProps) {
       )}
 
       <p role="alert" className="text-klerosUIComponentsError min-h-5 text-sm">
-        {error}
+        {error ?? notice}
       </p>
     </section>
   );

@@ -15,7 +15,7 @@ it("removes the cached API keys on sign-out", () => {
   const { result, client } = renderHookWithQuery(() => useSessionSignOut(resetProvider));
   client.setQueryData(atlasQueryKeys.apiKeys(ADDRESS), [{ id: 1 }]);
 
-  result.current();
+  result.current.signOut();
 
   expect(client.getQueryData(atlasQueryKeys.apiKeys(ADDRESS))).toBeUndefined();
   expect(resetProvider).toHaveBeenCalled();

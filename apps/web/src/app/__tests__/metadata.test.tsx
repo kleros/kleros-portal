@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { metadata as apiKeys } from "../(portal)/api-keys/page";
 import { metadata as confirmation } from "../(portal)/email-confirmation/page";
 import { metadata as notifications } from "../(portal)/notifications/page";
+import { metadata as agentSignIn } from "../(portal)/oauth/login/page";
 import { metadata, viewport } from "../layout";
 import robots from "../robots";
 
@@ -25,6 +26,12 @@ describe("portal metadata", () => {
     expect(notifications.robots).toBeUndefined();
     expect(apiKeys.robots).toBeUndefined();
     expect(robots()).toEqual({ rules: { userAgent: "*", allow: "/" } });
+  });
+
+  it("keeps agent sign-in request ids out of referrers and search indexes", () => {
+    expect(agentSignIn.title).toBe("Sign in for your AI client");
+    expect(agentSignIn.referrer).toBe("no-referrer");
+    expect(agentSignIn.robots).toEqual({ index: false, follow: false });
   });
 
   it("matches the light and dark portal backgrounds", () => {

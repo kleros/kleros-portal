@@ -29,6 +29,13 @@ describe("atlasErrorMessage", () => {
     error.message = "Atlas is unavailable";
     expect(atlasErrorMessage(error)).toBe("Atlas is unavailable");
   });
+  it.each([[{ message: "Bad shape" }], [[null]], [[{ message: { reason: "Bad shape" } }]]])(
+    "uses the Error message when the response errors are %j",
+    (errors) => {
+      const error = Object.assign(new Error("Atlas is unavailable"), { response: { errors } });
+      expect(atlasErrorMessage(error)).toBe("Atlas is unavailable");
+    },
+  );
   it("preserves an explicitly empty GraphQL message", () => {
     const error = new ClientError(
       { status: 200, headers: new Headers(), body: "", errors: [new GraphQLError("")] },
